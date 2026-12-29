@@ -1,10 +1,12 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { Studio } from './ui'
 import './capabilities.css'
 
 gsap.registerPlugin(ScrollTrigger)
+
+const DURATION = 15 // 3 slides × 5.0s each
 
 // Exact SVG silhouettes from Folia Studio (src/core/art.ts, 100×100 viewBox)
 const shapePaths = {
@@ -16,57 +18,151 @@ const shapePaths = {
   Star: 'M50 0L64 34L100 38L73 63L81 100L50 81L19 100L27 63L0 38L36 34Z',
 }
 
-// Exact animated sticker loop definitions from Folia Studio (src/core/motion.ts)
-const loops = [
-  { name: 'Twinkle', color: '#f7ad21', d: 'M50 0Q54 46 100 50Q54 54 50 100Q46 54 0 50Q46 46 50 0Z', anim: 'twinkle' },
-  { name: 'Shimmer', color: '#bb86ff', d: shapePaths.Star, anim: 'shimmer' },
-  { name: 'Hearts', color: '#ff4872', d: shapePaths.Heart, anim: 'pulse' },
-  { name: 'Orbit', color: '#23b6ae', d: 'M0 50A50 50 0 1 1 100 50A50 50 0 1 1 0 50Z', anim: 'orbit' },
-  { name: 'Bloom', color: '#ee62ab', d: shapePaths.Flower, anim: 'bloom' },
-  { name: 'Drift', color: '#6394ff', d: 'M50 0L100 50L50 100L0 50Z', anim: 'drift' },
-]
-
-function buildTearPoints(edge, depth) {
-  const amp = (depth / 100) * 14
-  const steps = 16
-  const seed = (i) => Math.sin(i * 12.9898 + 4.1414) * 0.5 + Math.cos(i * 7.23) * 0.5
-  const top = [], bottom = [], left = [], right = []
+// Multi-octave organic noise ported from Folia Studio (src/core/paper.ts)
+function hashInt(seed, i) {
+  let n = Math.imul(seed ^ i, 0x45d9f3b)
+  n = Math.imul(n ^ (n >>> 16), 0x45d9f3b)
+  return ((n ^ (n >>> 16)) >>> 0) / 2147483648 - 1
+}
+function smoothNoise(seed, pos) {
+  const index = Math.floor(pos)
+  const f = pos - index
+  const u = f * f * (3 - 2 * f)
+  return hashInt(seed, index) * (1 - u) + hashInt(seed, index + 1) * u
+}
+function tearEdgePoints(width, baseY, seed, depth, direction = 1, band = 0) {
+  const steps = 180
+  const pts = []
   for (let i = 0; i <= steps; i++) {
-    const t = (i / steps) * 100
-    const j = (seed(i + 1) + 1) * 0.5 * amp
-    top.push(edge === 'Top' || edge === 'All' ? `${t}% ${j.toFixed(1)}%` : `${t}% 0%`)
-    bottom.push(edge === 'Bottom' || edge === 'All' ? `${(100 - t)}% ${(100 - j).toFixed(1)}%` : `${100 - t}% 100%`)
-    if (i > 0 && i < steps) {
-      right.push(edge === 'All' ? `${(100 - j).toFixed(1)}% ${t}%` : `100% ${t}%`)
-      left.push(edge === 'All' ? `${j.toFixed(1)}% ${(100 - t)}%` : `0% ${100 - t}%`)
-    }
+    const x = (i / steps) * width
+    const d = x * 0.9
+    const rough =
+      0.34 +
+      0.26 * smoothNoise(seed, d / 165) +
+      0.18 * smoothNoise(seed + 11, d / 54) +
+      0.095 * smoothNoise(seed + 23, d / 18) +
+      0.048 * smoothNoise(seed + 37, d / 5.4) +
+      0.024 * smoothNoise(seed + 49, d / 2.2)
+    const pulpWave = Math.min(
+      1.05,
+      Math.max(
+        0.12,
+        0.48 +
+          0.34 * smoothNoise(seed + 71, d / 88) +
+          0.22 * smoothNoise(seed + 97, d / 27) +
+          0.09 * smoothNoise(seed + 113, d / 7.5),
+      ),
+    )
+    const rim = band === 0 ? 0 : 0.14 + 0.12 * pulpWave
+    const pulp = band === 2 ? 0.36 * pulpWave : 0
+    const offset = depth * (Math.max(0.05, rough) + rim + pulp)
+    pts.push([x.toFixed(1), (baseY + direction * offset).toFixed(1)])
   }
-  return `polygon(${[...top, ...right, ...bottom, ...left].join(', ')})`
+  return pts
 }
 
+/** Realistic multi-band long torn-paper strip (backing rim + exposed cotton pulp + main sheet) */
+const TornStrip = memo(function TornStrip({ seed, depth, topEdge = true, bottomEdge = true, height = 120, className = '', children }) {
+  const W = 1200
+  const H = height
+  const { pulpPath, backingPath, bodyPath } = useMemo(() => {
+    const d = 10 + (depth / 100) * 28
+    const makeClosed = (band) => {
+      const top = topEdge
+        ? tearEdgePoints(W, 0, seed, d, 1, band)
+        : [['0', '0'], [String(W), '0']]
+      const bottom = bottomEdge
+        ? tearEdgePoints(W, H, seed + 1877, d, -1, band).reverse()
+        : [[String(W), String(H)], ['0', String(H)]]
+      return 'M' + [...top, ...bottom].map((p) => p.join(',')).join('L') + 'Z'
+    }
+    return {
+      // Exposed fibrous cotton pulp outer lip (#f9f4eb), warm backing (#d7cdbb), inner body
+      pulpPath: makeClosed(0),
+      backingPath: makeClosed(1),
+      bodyPath: makeClosed(2),
+    }
+  }, [seed, depth, topEdge, bottomEdge, H])
+
+  const filterId = `paper-shadow-${seed}`
+  const grainId = `paper-grain-${seed}`
+  return (
+    <div className={'tornStrip ' + className} aria-hidden="true">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
+        <defs>
+          <filter id={filterId} x="-2%" y="-18%" width="104%" height="142%">
+            <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#18120c" floodOpacity="0.42" />
+          </filter>
+          <filter id={grainId}>
+            <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="3" stitchTiles="stitch" />
+            <feColorMatrix type="matrix" values="0 0 0 0 0.45  0 0 0 0 0.38  0 0 0 0 0.28  0 0 0 0.09 0" />
+          </filter>
+        </defs>
+        {/* Outer rough cream fiber edge (largest footprint, casts shadow) */}
+        <path d={pulpPath} fill="#fcfaf4" filter={`url(#${filterId})`} />
+        {/* Warm cotton backing rim visible along the tear */}
+        <path d={backingPath} fill="#dcd2bf" />
+        {/* Main textured white/cream paper sheet */}
+        <path d={bodyPath} fill="#f6f1e6" />
+        <path d={bodyPath} filter={`url(#${grainId})`} opacity="0.85" />
+      </svg>
+      {children && <div className="stripContent">{children}</div>}
+    </div>
+  )
+})
+
 const initialSlides = [
-  { id: '01', label: 'Intro', color: '#ff6546', photo: './photos/1.jpg', clip: '5.0s' },
-  { id: '02', label: 'Clip', color: '#9880ff', photo: './photos/7.jpg', clip: '12.4s' },
-  { id: '03', label: 'Wrap', color: '#23b6ae', photo: './photos/2.jpg', clip: '5.0s' },
+  { id: '01', label: 'Road', meta: 'CLIP 01 · 5.0s', photo: './photos/1.jpg', motion: 'panA' },
+  { id: '02', label: 'Live', meta: 'CLIP 02 · 5.0s', photo: './photos/7.jpg', motion: 'panB' },
+  { id: '03', label: 'Coast', meta: 'CLIP 03 · 5.0s', photo: './photos/2.jpg', motion: 'panC' },
 ]
+
+const stickers = [
+  { name: 'Twinkle', color: '#f7ad21', d: 'M50 0Q54 46 100 50Q54 54 50 100Q46 54 0 50Q46 46 50 0Z', style: { left: '61%', top: '16%' }, anim: 'twinkle' },
+  { name: 'Hearts', color: '#ff4872', d: shapePaths.Heart, style: { left: '66.5%', top: '61%' }, anim: 'pulse' },
+  { name: 'Bloom', color: '#ee62ab', d: shapePaths.Flower, style: { left: '30%', top: '64%' }, anim: 'bloom' },
+  { name: 'Orbit', color: '#23b6ae', d: 'M0 50A50 50 0 1 1 100 50A50 50 0 1 1 0 50Z', style: { left: '90%', top: '20%' }, anim: 'orbit' },
+]
+
+const waveHeights = Array.from({ length: 48 }, (_, i) =>
+  22 + Math.round(Math.abs(Math.sin(i * 0.63 + Math.cos(i * 0.27) * 1.4)) * 72),
+)
 
 export default function Capabilities() {
   const root = useRef()
-  const [shape, setShape] = useState('Arch')
-  const [edge, setEdge] = useState('Bottom')
-  const [depth, setDepth] = useState(55)
   const [slides, setSlides] = useState(initialSlides)
   const [playing, setPlaying] = useState(true)
+  const [time, setTime] = useState(0)
+  const [paperOn, setPaperOn] = useState(true)
+  const [depth, setDepth] = useState(65)
+  const [shapeOn, setShapeOn] = useState(true)
+  const [shape, setShape] = useState('Arch')
+  const [stickersOn, setStickersOn] = useState(true)
+  const [typeOn, setTypeOn] = useState(true)
+
+  // Real continuous 60fps playhead loop driving slide progress, waveform & active clip motion
+  useEffect(() => {
+    if (!playing || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    let raf = 0
+    let last = performance.now()
+    const tick = (now) => {
+      const dt = Math.min(0.1, (now - last) / 1000)
+      last = now
+      setTime((prev) => (prev + dt) % DURATION)
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [playing])
 
   useLayoutEffect(() => {
     const mm = gsap.matchMedia()
     mm.add('(prefers-reduced-motion: no-preference)', () => {
-      gsap.from(root.current.querySelectorAll('.bentoCard'), {
-        y: 34,
+      gsap.from(root.current.querySelectorAll('.composerShell'), {
+        y: 36,
         opacity: 0,
-        duration: 0.72,
+        duration: 0.8,
         ease: 'power3.out',
-        stagger: 0.08,
         scrollTrigger: {
           trigger: root.current,
           start: 'top 78%',
@@ -77,243 +173,258 @@ export default function Capabilities() {
     return () => mm.revert()
   }, [])
 
-  function moveSlide(i, delta) {
-    const j = i + delta
-    if (j < 0 || j >= slides.length) return
-    const next = [...slides]
-    ;[next[i], next[j]] = [next[j], next[i]]
-    setSlides(next)
+  const progress = time / DURATION
+  const activeSlide = Math.min(2, Math.floor(time / 5))
+  const localProgress = (time % 5) / 5
+  const formatted = (s) => `00:${s.toFixed(1).padStart(4, '0')}`
+
+  function shuffleSlides() {
+    setSlides((prev) => [prev[2], prev[0], prev[1]])
   }
 
   return (
     <section id="studio" ref={root}>
-      <div className="bentoHead">
+      <div className="composerHead">
         <h2>
-          Built like a <em>studio.</em>
+          Every layer, working <em>together.</em>
         </h2>
         <p>
-          Everything runs locally in your browser or Android app — real video
-          encoding, audio mixing, animated stickers, and layer control.
+          Torn paper strips, cutout masks, moving clips, music, and animated
+          stickers combined on one live 3-slide carousel — rendered locally.
         </p>
       </div>
 
-      <div className="bentoGrid">
-        {/* Video + Audio + Timeline (2 cols) */}
-        <div className="bentoCard wideCard">
-          <div className="cardCopy">
-            <span className="eyebrow">Video &amp; Audio</span>
-            <h3>Clips, music &amp; MP4 export.</h3>
-            <p>
-              Trim 60s clips, loop background music across up to 20 slides,
-              reorder your timeline, and export 24 fps H.264 MP4 + AAC with
-              WebCodecs — right on your device.
-            </p>
-          </div>
-          <div className={'miniTimeline' + (playing ? ' playing' : '')}>
-            <div className="miniSlides">
-              {slides.map((s, i) => (
-                <div key={s.id} className="miniSlide">
+      <div className={'composerShell' + (playing ? ' isPlaying' : '')}>
+        {/* Unified 3-slide seamless live carousel stage */}
+        <div className="composerStage" aria-label="Interactive 3-slide carousel preview">
+          {/* 3 live-moving photo/video clips stitched edge-to-edge */}
+          <div className="composerSlides">
+            {slides.map((s, i) => {
+              const fill = i < activeSlide ? 1 : i === activeSlide ? localProgress : 0
+              return (
+                <div
+                  key={s.id}
+                  className={'clipSlide ' + s.motion + (i === activeSlide ? ' activeClip' : '')}
+                  onClick={() => setTime(i * 5)}
+                >
                   <img src={s.photo} alt="" loading="lazy" />
-                  <span className="miniBadge">{s.clip}</span>
-                  <div className="miniMove">
-                    <button
-                      type="button"
-                      aria-label={`Move ${s.label} left`}
-                      disabled={i === 0}
-                      onClick={() => moveSlide(i, -1)}
-                    >
-                      ←
-                    </button>
-                    <span>{s.label}</span>
-                    <button
-                      type="button"
-                      aria-label={`Move ${s.label} right`}
-                      disabled={i === slides.length - 1}
-                      onClick={() => moveSlide(i, 1)}
-                    >
-                      →
-                    </button>
+                  <div className="clipVignette" />
+                  <div className="clipProgress" aria-hidden="true">
+                    <i style={{ transform: `scaleX(${fill})` }} />
                   </div>
+                  <span className="clipMeta">
+                    {i === activeSlide ? '● ' : ''}
+                    {s.meta}
+                  </span>
                 </div>
-              ))}
-            </div>
-            <div className="audioBar">
-              <button
-                type="button"
-                className="audioToggle"
-                aria-label={playing ? 'Pause timeline preview' : 'Play timeline preview'}
-                onClick={() => setPlaying(!playing)}
+              )
+            })}
+          </div>
+
+          {/* Real multi-band long torn-paper strips spanning across slide seams */}
+          {paperOn && (
+            <>
+              <TornStrip
+                seed={107}
+                depth={depth}
+                topEdge={false}
+                bottomEdge={true}
+                height={88}
+                className="stripTop"
               >
-                {playing ? '❚❚' : '▶'}
-              </button>
-              <div className="waveTrack" aria-hidden="true">
-                {Array.from({ length: 28 }, (_, i) => (
-                  <i
-                    key={i}
-                    style={{
-                      height: 28 + Math.round(Math.abs(Math.sin(i * 0.72)) * 62) + '%',
-                      animationDelay: i * 0.06 + 's',
-                    }}
-                  />
-                ))}
-              </div>
-              <small>1080p · AAC</small>
-            </div>
-          </div>
-        </div>
+                <span>ISSUE 04 — SUMMER REEL</span>
+                <span>4:5 · SEAMLESS</span>
+                <span>01 → 03</span>
+              </TornStrip>
 
-        {/* 11 Cutout Shapes (1 col) */}
-        <div className="bentoCard">
-          <div className="cardCopy">
-            <span className="eyebrow">11 frame masks</span>
-            <h3>Photo shapes.</h3>
-            <p>Mask any photo or video clip cleanly — zero manual cropping.</p>
-          </div>
-          <div className="shapeDemo">
-            <svg viewBox="0 0 100 100" className="maskFrame" aria-label={shape + ' masked preview'}>
-              <defs>
-                <clipPath id="folia-mask-clip">
-                  <path d={shapePaths[shape]} />
-                </clipPath>
-              </defs>
-              <image
-                href="./photos/20.jpg"
-                width="100"
-                height="100"
-                preserveAspectRatio="xMidYMid slice"
-                clipPath="url(#folia-mask-clip)"
-              />
-            </svg>
-            <div className="miniChips" role="group" aria-label="Mask shape">
-              {Object.keys(shapePaths).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={shape === k}
-                  onClick={() => setShape(k)}
-                >
-                  {k}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
+              <TornStrip
+                seed={409}
+                depth={depth}
+                topEdge={true}
+                bottomEdge={true}
+                height={118}
+                className="stripMid"
+              >
+                {typeOn && (
+                  <div className="stripType">
+                    <b>Made to move</b>
+                    <em>across every slide.</em>
+                  </div>
+                )}
+              </TornStrip>
 
-        {/* Torn Paper Edges (1 col) */}
-        <div className="bentoCard">
-          <div className="cardCopy">
-            <span className="eyebrow">5 edge modes</span>
-            <h3>Torn paper.</h3>
-            <p>Rip any edge — or all four — with live tear-depth control.</p>
-          </div>
-          <div className="tearDemo">
-            <div className="tearPreview">
-              <img
-                src="./photos/17.jpg"
-                alt="Torn paper preview"
-                loading="lazy"
-                style={{
-                  clipPath: edge === 'Off' ? 'none' : buildTearPoints(edge, depth),
-                }}
-              />
-            </div>
-            <div className="miniChips" role="group" aria-label="Tear edge">
-              {['Off', 'Top', 'Bottom', 'All'].map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  aria-pressed={edge === m}
-                  onClick={() => setEdge(m)}
-                >
-                  {m}
-                </button>
-              ))}
-            </div>
-            <label className="depthControl">
-              <span>Tear depth</span>
-              <input
-                type="range"
-                min="15"
-                max="100"
-                value={depth}
-                disabled={edge === 'Off'}
-                onChange={(e) => setDepth(+e.target.value)}
-              />
-            </label>
-          </div>
-        </div>
+              <TornStrip
+                seed={919}
+                depth={depth}
+                topEdge={true}
+                bottomEdge={false}
+                height={78}
+                className="stripBottom"
+              >
+                <span>01 / INTRO</span>
+                <span>02 / LIVE CLIP</span>
+                <span>03 / OUTRO</span>
+              </TornStrip>
+            </>
+          )}
 
-        {/* 53 Stickers & 6 Animated Loops (1 col) */}
-        <div className="bentoCard">
-          <div className="cardCopy">
-            <span className="eyebrow">53 stickers · 7 packs</span>
-            <h3>Animated loops.</h3>
-            <p>Six built-in loops export as transparent GIFs or 5s MP4 slides.</p>
-          </div>
-          <div className="loopGrid">
-            {loops.map((l) => (
-              <div key={l.name} className="loopCell">
-                <svg viewBox="0 0 100 100" className={'loopIcon ' + l.anim} aria-hidden="true">
-                  <path d={l.d} fill={l.color} />
-                </svg>
-                <span>{l.name}</span>
-              </div>
+          {/* Fallback floating type when torn paper is toggled off */}
+          {!paperOn && typeOn && (
+            <div className="nakedType" aria-hidden="true">
+              <b>Made to move</b>
+              <em>across every slide.</em>
+            </div>
+          )}
+
+          {/* Cutout shape collage photo crossing Slide 1 | Slide 2 seam */}
+          {shapeOn && (
+            <div className="collageMask" aria-hidden="true">
+              <svg viewBox="0 0 100 100">
+                <defs>
+                  <clipPath id="composer-shape-clip">
+                    <path d={shapePaths[shape]} />
+                  </clipPath>
+                </defs>
+                <g transform="translate(0 3)" opacity="0.32">
+                  <path d={shapePaths[shape]} fill="#000" />
+                </g>
+                <image
+                  href="./photos/20.jpg"
+                  width="100"
+                  height="100"
+                  preserveAspectRatio="xMidYMid slice"
+                  clipPath="url(#composer-shape-clip)"
+                />
+                <path d={shapePaths[shape]} fill="none" stroke="#faf6ee" strokeWidth="2.4" />
+              </svg>
+            </div>
+          )}
+
+          {/* Animated Folia sticker loops crossing slide seams */}
+          {stickersOn &&
+            stickers.map((st) => (
+              <svg
+                key={st.name}
+                viewBox="0 0 100 100"
+                className={'stageSticker ' + st.anim}
+                style={st.style}
+                aria-hidden="true"
+              >
+                <path d={st.d} fill={st.color} />
+              </svg>
             ))}
+
+          {/* Live moving playhead spanning the whole 3-slide carousel */}
+          <div
+            className="stagePlayhead"
+            style={{ left: `${progress * 100}%` }}
+            aria-hidden="true"
+          />
+          <div className="stageTimecode" aria-live="off">
+            <span className="recDot" />
+            {formatted(time)} / 00:15.0 · 24 fps
           </div>
         </div>
 
-        {/* 14 Local Fonts & Layouts (1 col) */}
-        <div className="bentoCard">
-          <div className="cardCopy">
-            <span className="eyebrow">14 bundled fonts</span>
-            <h3>Paired &amp; offline.</h3>
-            <p>
-              Five font groups, text bubbles, multiline alignment, and one-tap
-              font pairings.
-            </p>
+        {/* Single sleek playback + layer console */}
+        <div className="composerBar">
+          <div className="timelineRow">
+            <button
+              type="button"
+              className="playBtn"
+              aria-label={playing ? 'Pause carousel preview' : 'Play carousel preview'}
+              onClick={() => setPlaying(!playing)}
+            >
+              {playing ? '❚❚' : '▶'}
+            </button>
+            <div
+              className="waveformScrub"
+              role="slider"
+              tabIndex={0}
+              aria-label="Carousel playback timeline"
+              aria-valuemin={0}
+              aria-valuemax={DURATION}
+              aria-valuenow={Number(time.toFixed(1))}
+              onClick={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect()
+                const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+                setTime(pct * DURATION)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowRight') setTime((t) => Math.min(DURATION, t + 1))
+                if (e.key === 'ArrowLeft') setTime((t) => Math.max(0, t - 1))
+              }}
+            >
+              {waveHeights.map((h, i) => (
+                <i
+                  key={i}
+                  className={i / waveHeights.length <= progress ? 'played' : ''}
+                  style={{ height: h + '%' }}
+                />
+              ))}
+              <b className="waveHead" style={{ left: `${progress * 100}%` }} />
+            </div>
+            <span className="exportTag">1080p · H.264 + AAC</span>
           </div>
-          <div className="fontSpecimens">
-            <div className="specDisplay">DM Serif <em>Display</em></div>
-            <div className="specMarker">Permanent Marker</div>
-            <div className="specScript">Pacifico</div>
-            <div className="specMono">SPACE MONO · 01/20</div>
+
+          <div className="layerControls">
+            <div className="toggleGroup" role="group" aria-label="Carousel layers">
+              <button type="button" aria-pressed={paperOn} onClick={() => setPaperOn(!paperOn)}>
+                Torn paper
+              </button>
+              <button type="button" aria-pressed={shapeOn} onClick={() => setShapeOn(!shapeOn)}>
+                Shape mask
+              </button>
+              <button type="button" aria-pressed={stickersOn} onClick={() => setStickersOn(!stickersOn)}>
+                Animated stickers
+              </button>
+              <button type="button" aria-pressed={typeOn} onClick={() => setTypeOn(!typeOn)}>
+                Type
+              </button>
+              <button type="button" onClick={shuffleSlides}>
+                Swap slides ⇄
+              </button>
+            </div>
+
+            <div className="subControls">
+              {paperOn && (
+                <label className="depthMini">
+                  <span>Rip depth</span>
+                  <input
+                    type="range"
+                    min="20"
+                    max="100"
+                    value={depth}
+                    onChange={(e) => setDepth(+e.target.value)}
+                  />
+                </label>
+              )}
+              {shapeOn && (
+                <div className="shapeMini" role="group" aria-label="Mask shape">
+                  {Object.keys(shapePaths).map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      aria-pressed={shape === k}
+                      onClick={() => setShape(k)}
+                    >
+                      {k}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
-        {/* Private, Local & Android (2 cols) */}
-        <div className="bentoCard wideCard trustCard">
-          <div className="cardCopy">
-            <span className="eyebrow">Private by default</span>
-            <h3>Zero uploads. Zero accounts.</h3>
-            <p>
-              All rendering, audio mixing, and IndexedDB drafts happen strictly
-              on your device. Save or reopen project ZIPs anytime — or install
-              the offline Android APK with zero internet permission.
-            </p>
-            <div className="trustPills">
-              <span>Full bleed · Diptych · Mosaic · Panorama</span>
-              <span>ZIP export</span>
-              <span>Android 10+ APK</span>
-              <span>Undo / Redo stack</span>
-            </div>
-          </div>
-          <div className="trustAction">
-            <div className="statRow">
-              <div>
-                <strong>50</strong>
-                <small>Templates</small>
-              </div>
-              <div>
-                <strong>53</strong>
-                <small>Stickers</small>
-              </div>
-              <div>
-                <strong>20</strong>
-                <small>Max slides</small>
-              </div>
-            </div>
-            <Studio>Launch Folia Studio</Studio>
-          </div>
+        {/* Compact capabilities & local-first spec strip */}
+        <div className="specStrip">
+          <span><strong>50</strong> templates</span>
+          <span><strong>53</strong> stickers &amp; 6 loops</span>
+          <span><strong>14</strong> offline fonts</span>
+          <span><strong>20</strong> max slides</span>
+          <span><strong>100%</strong> local · Web &amp; Android APK</span>
+          <Studio>Open Studio</Studio>
         </div>
       </div>
     </section>
