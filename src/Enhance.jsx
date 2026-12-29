@@ -1,9 +1,14 @@
-import { useEffect, useState } from 'react'
-import { Studio } from './ui'
+import { useLayoutEffect, useState } from 'react'
+import { gsap } from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { Studio, source } from './ui'
 import './enhance.css'
+
+gsap.registerPlugin(ScrollTrigger)
 
 const links = [
   ['templates', 'Templates', 'Templates'],
+  ['studio', 'Studio', 'Studio'],
   ['shape', 'Formats', 'Formats'],
   ['tools', 'Stickers', 'Stickers'],
   ['text', 'Text effects', 'Text'],
@@ -12,27 +17,25 @@ const links = [
 export function Dock() {
   const [on, show] = useState(false)
   const [current, set] = useState('')
-  useEffect(() => {
-    let frame = 0
-    function update() {
-      frame = 0
-      const max = document.documentElement.scrollHeight - innerHeight
-      document.documentElement.style.setProperty('--read', max > 0 ? scrollY / max : 0)
-      show(document.querySelector('.hero').getBoundingClientRect().bottom < 0)
-      let id = ''
-      for (const [key] of links)
-        if (document.getElementById(key)?.getBoundingClientRect().top < innerHeight / 2) id = key
-      set(id)
-    }
-    const queue = () => (frame ||= requestAnimationFrame(update))
-    addEventListener('scroll', queue, { passive: true })
-    addEventListener('resize', queue)
-    update()
-    return () => {
-      removeEventListener('scroll', queue)
-      removeEventListener('resize', queue)
-      cancelAnimationFrame(frame)
-    }
+  useLayoutEffect(() => {
+    const ctx = gsap.context(() => {
+      ScrollTrigger.create({
+        start: 0,
+        end: 'max',
+        onUpdate(self) {
+          document.documentElement.style.setProperty('--read', self.progress.toFixed(4))
+          const hero = document.querySelector('.hero')
+          if (hero) show(hero.getBoundingClientRect().bottom < 0)
+          let id = ''
+          for (const [key] of links) {
+            const el = document.getElementById(key)
+            if (el && el.getBoundingClientRect().top < innerHeight / 2) id = key
+          }
+          set(id)
+        },
+      })
+    })
+    return () => ctx.revert()
   }, [])
   return (
     <div className={'dock' + (on ? ' on' : '')} inert={!on}>
@@ -58,38 +61,64 @@ export function Dock() {
 }
 
 const shapes = [
-  ['Portrait', '4:5', 4 / 5],
-  ['Square', '1:1', 1],
-  ['Tall portrait', '3:4', 3 / 4],
-  ['Story', '9:16', 9 / 16],
+  ['Portrait', '4:5', 4 / 5, '1080 × 1350'],
+  ['Square', '1:1', 1, '1080 × 1080'],
+  ['Tall portrait', '3:4', 3 / 4, '1080 × 1440'],
+  ['Story', '9:16', 9 / 16, '1080 × 1920'],
 ]
 
 export function Shapes() {
   const [i, set] = useState(0)
-  const [name, ratio, value] = shapes[i]
-  const inset = (1 - value) / 2
+  const [name, ratio, value, pixels] = shapes[i]
   return (
     <section id="shape">
       <div>
         <h2>
           Pick your <em>shape.</em>
         </h2>
-        <p>Studio works in four formats. Choose one to see how the frame changes.</p>
+        <p>
+          Every Folia carousel exports cleanly across four formats — see how a
+          3-slide seamless strip adapts without breaking your composition.
+        </p>
         <div className="shapeChoices" role="group" aria-label="Format">
-          {shapes.map(([n, r, v], k) => (
+          {shapes.map(([n, r, v, px], k) => (
             <button key={r} aria-pressed={i === k} onClick={() => set(k)}>
               <i style={{ aspectRatio: v }} />
               <span>{n}</span>
-              <small>{r}</small>
+              <small>{r} · {px}</small>
             </button>
           ))}
         </div>
       </div>
       <div className="shapeStage">
-        <figure style={{ '--ix': inset * 100 + '%', '--ix-frac': inset }}>
-          <img src="./photos/26.jpg" alt={name + ' ' + ratio + ' crop of a portrait'} loading="lazy" />
-          <figcaption aria-live="polite">{ratio}</figcaption>
-        </figure>
+        <div className="stripWrap">
+          <div className="stripSlides" aria-label={`${name} ${ratio} 3-slide carousel preview`}>
+            {[0, 1, 2].map((slide) => (
+              <figure key={slide} style={{ aspectRatio: value }}>
+                <img
+                  src={source('38')}
+                  alt=""
+                  loading="lazy"
+                  style={{
+                    width: '300%',
+                    transform: `translateX(${-slide * 33.333}%)`,
+                  }}
+                />
+                {slide === 0 && <span className="slideTag">1</span>}
+                {slide === 1 && <span className="slideTag">2</span>}
+                {slide === 2 && <span className="slideTag">3</span>}
+              </figure>
+            ))}
+          </div>
+          <div className="stripMeta" aria-live="polite">
+            <div className="stripDots" aria-hidden="true">
+              <i className="active" />
+              <i />
+              <i />
+            </div>
+            <span>{ratio} · {pixels} px</span>
+          </div>
+        </div>
       </div>
     </section>
   )
