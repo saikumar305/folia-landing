@@ -18,6 +18,7 @@ import Lettering from './Lettering'
 import { Icon, Modal, Studio, source } from './ui'
 import { reelMotion } from './reelMotion'
 import './style.css'
+import { Dock, Shapes } from './Enhance'
 
 gsap.registerPlugin(ScrollTrigger)
 const Scene = lazy(() => import('./Scene'))
@@ -88,6 +89,12 @@ function Hero({ template, onCover }) {
       playback.current.keyboard = false
     },
   }
+  useEffect(() => {
+    if (!menu) return
+    const esc = (e) => e.key === 'Escape' && setMenu(false)
+    addEventListener('keydown', esc)
+    return () => removeEventListener('keydown', esc)
+  }, [menu])
   useLayoutEffect(() => {
     const items = Array.from(row.current.children),
       n = items.length,
@@ -217,6 +224,7 @@ function Hero({ template, onCover }) {
         <Logo />
         <nav className={menu ? 'open' : ''} onClick={() => setMenu(false)}>
           <a href="#templates">Templates</a>
+          <a href="#shape">Formats</a>
           <a href="#tools">Stickers</a>
           <a href="#text">Text effects</a>
         </nav>
@@ -550,9 +558,11 @@ function App() {
   const [template, setTemplate] = useState('46')
   return (
     <>
+      <a className="skip" href="#templates">Skip to templates</a>
       <main>
         <Hero onCover={setCover} template={template} />
         <Gallery coverId={coverTemplates[cover]} onVisible={setTemplate} />
+        <Shapes />
         <Tools />
         <Lettering />
         <Finale />
@@ -562,6 +572,7 @@ function App() {
         <a href="https://saikumar305.github.io/folia/privacy.html">Privacy</a>
         <a href="#top">Back to top ↑</a>
       </footer>
+      <Dock />
     </>
   )
 }
