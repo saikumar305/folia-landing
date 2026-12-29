@@ -33,6 +33,42 @@ try {
         behavior: 'instant',
       })
     })
+    const cover = page.locator('.reel button').first()
+    const position = () =>
+      cover.evaluate((el) => el.getBoundingClientRect().left)
+    const waitForGlide = async () => {
+      const left = await position()
+      await page.waitForFunction(
+        (x) =>
+          document.querySelector('.reel button').getBoundingClientRect().left <
+          x - 5,
+        left,
+        { timeout: 4500 },
+      )
+    }
+    await waitForGlide()
+    await page.locator('.reel').hover()
+    const pausedAt = await position()
+    await page.waitForTimeout(300)
+    assert.equal(await position(), pausedAt)
+    await page.mouse.down()
+    await page.mouse.move(width / 2 - 135, height * 0.56, { steps: 5 })
+    await page.mouse.up()
+    await page.mouse.move(1, 1)
+    await page.waitForTimeout(850)
+    assert.ok((await position()) < pausedAt - 45)
+    await waitForGlide()
+    await button('Pause carousel').tap()
+    const stopped = await position()
+    await page.waitForTimeout(300)
+    assert.equal(await position(), stopped)
+    await button('Show Amalfi').click()
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector('[aria-label="Show Amalfi"]')
+          .getAttribute('aria-pressed') === 'true',
+    )
     await button('Next cover').click({ timeout: 4500 })
     await page
       .locator('.caption')

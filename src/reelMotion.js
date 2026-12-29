@@ -41,16 +41,21 @@ export function reelMotion(root, row, onCenter) {
       scrollY + gallery.getBoundingClientRect().top - 12,
     )
   }
+  let lastProgress
   function draw() {
     const p = model.progress
+    // During idle playback only the cover transforms and culling change.
+    const idle = p === 0 && lastProgress === 0
+    lastProgress = p
     const align = smooth(p, 0.15, 0.91)
     const join = smooth(p, 0.59, 0.96)
     const size = 1 + (scale - 1) * align
     const travel = dy * p
-    const center = model.position + smooth(p, 0, 0.48)
     const landing = Math.round(model.position) + 1
-    // Catch a partially dragged card before revealing the three slices.
-    const locked = center + (landing - center) * smooth(p, 0.28, 0.46)
+    // Blend straight from the fractional idle or drag position to the
+    // landing. An extra catch-up tween would reverse at half-card offsets.
+    const locked =
+      model.position + (landing - model.position) * smooth(p, 0, 0.46)
     onCenter(Math.round(model.position))
     cards.forEach((card, i) => {
       const k = wrap(i - locked)
@@ -64,6 +69,7 @@ export function reelMotion(root, row, onCenter) {
       card.style.transform = `translate(-50%,-50%) translate3d(${x}%,calc(${travel}px + ${y}%),0) rotate(${angle}deg) scale(${size})`
       card.style.visibility =
         Math.abs(k) > 4.4 || p >= 0.99 ? 'hidden' : 'visible'
+      if (idle) return
       card.style.opacity = inside
         ? 1 - smooth(p, 0.94, 0.99)
         : 1 - smooth(p, 0.39, 0.72)
@@ -72,7 +78,7 @@ export function reelMotion(root, row, onCenter) {
       slice.style.clipPath = 'inset(' + (100 - reveal * 100) + '% 0 0)'
       card.style.setProperty('--round', 5 * (1 - join) + '%')
     })
-    if (!enabled) return
+    if (!enabled || idle) return
     const navAlpha = 1 - smooth(p, 0.005, 0.14)
     nav.style.transform = 'translateY(' + travel + 'px)'
     nav.style.opacity = navAlpha
@@ -96,6 +102,7 @@ export function reelMotion(root, row, onCenter) {
   }
   const media = gsap.matchMedia()
   media.add('(prefers-reduced-motion: no-preference)', () => {
+    lastProgress = undefined
     enabled = true
     const tween = gsap.to(model, {
       progress: 1,

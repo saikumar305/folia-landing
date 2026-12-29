@@ -69,22 +69,56 @@ function Hero({ template, onCover }) {
     move = useRef(),
     drag = useRef(null)
   const [active, setActive] = useState(0)
+  const [paused, setPaused] = useState(false)
+  const playback = useRef({ hover: false, keyboard: false, paused: false })
+  useLayoutEffect(() => {
+    playback.current.paused = paused || menu || demo || preview !== null
+  }, [paused, menu, demo, preview])
+  const playbackEvents = {
+    onPointerEnter(e) {
+      if (e.pointerType === 'mouse') playback.current.hover = true
+    },
+    onPointerLeave(e) {
+      if (e.pointerType === 'mouse') playback.current.hover = false
+    },
+    onFocus(e) {
+      playback.current.keyboard = e.target.matches(':focus-visible')
+    },
+    onBlur() {
+      playback.current.keyboard = false
+    },
+  }
   useLayoutEffect(() => {
     const items = Array.from(row.current.children),
       n = items.length,
       wrap = gsap.utils.wrap(-n / 2, n / 2)
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-    let target = 0
+    let target = 0,
+      settling = null,
+      resumeAt = 0,
+      lastCenter = 0
     const { model, draw, dispose } = reelMotion(
       root.current,
       row.current,
-      (nearest) => setActive(((nearest % n) + n) % n),
+      (nearest) => {
+        if (nearest !== lastCenter) {
+          lastCenter = nearest
+          setActive(((nearest % n) + n) % n)
+        }
+      },
     )
     function go(value, instant = false) {
       target = value
-      gsap.to(model, {
+      settling?.kill()
+      if (instant || reduced.matches) {
+        model.position = value
+        draw()
+        return
+      }
+      resumeAt = performance.now() + 1600
+      settling = gsap.to(model, {
         position: value,
-        duration: instant || reduced.matches ? 0 : 0.72,
+        duration: 0.72,
         ease: 'power3.out',
         overwrite: 'auto',
         onUpdate: draw,
@@ -94,7 +128,8 @@ function Hero({ template, onCover }) {
       step: (delta) => go(Math.round(target) + delta),
       center: (i) => go(Math.round(target + wrap(i - target))),
       start: () => {
-        gsap.killTweensOf(model, 'position')
+        settling?.kill()
+        target = model.position
         return model.position
       },
       go,
@@ -102,6 +137,31 @@ function Hero({ template, onCover }) {
     draw()
     const mm = gsap.matchMedia()
     mm.add('(prefers-reduced-motion: no-preference)', () => {
+      // Drive the same fractional position as dragging. Limit the elapsed
+      // time so a sleeping browser tab cannot skip forward on its first frame.
+      let speed = 0
+      function tick(_, deltaMs) {
+        const { hover, paused, keyboard } = playback.current
+        if (
+          hover ||
+          paused ||
+          keyboard ||
+          drag.current ||
+          document.hidden ||
+          model.progress > 0 ||
+          settling?.isActive() ||
+          performance.now() < resumeAt
+        ) {
+          speed = 0
+          return
+        }
+        const dt = Math.min(deltaMs, 50) / 1000
+        speed = Math.min(1, speed + dt * 2)
+        model.position += (speed * dt) / 9
+        target = model.position
+        draw()
+      }
+      gsap.ticker.add(tick)
       gsap.from('.headline > *', {
         y: 24,
         opacity: 0,
@@ -117,6 +177,7 @@ function Hero({ template, onCover }) {
         ease: 'power3.out',
         stagger: { each: 0.06, from: 'center' },
       })
+      return () => gsap.ticker.remove(tick)
     })
     return () => {
       dispose()
@@ -131,6 +192,7 @@ function Hero({ template, onCover }) {
     if (e.button !== 0 || !e.isPrimary) return
     drag.current = {
       x: e.clientX,
+      y: e.clientY,
       start: move.current.start(),
       i: e.target.closest('button')?.dataset.index,
       width: row.current.children[0].offsetWidth,
@@ -199,6 +261,7 @@ function Hero({ template, onCover }) {
       </div>
       <div
         className="reel"
+        {...playbackEvents}
         ref={row}
         role="group"
         tabIndex={0}
@@ -211,11 +274,15 @@ function Hero({ template, onCover }) {
         onPointerDown={start}
         onPointerMove={(e) => {
           const d = drag.current
-          if (d) move.current.go(d.start + (d.x - e.clientX) / d.width, true)
+          if (!d) return
+          // A vertical touch should hand the unchanged position to scrolling.
+          const dx = d.x - e.clientX
+          if (!d.horizontal && Math.abs(dx) <= Math.abs(d.y - e.clientY)) return
+          d.horizontal = true
+          move.current.go(d.start + dx / d.width, true)
         }}
         onPointerUp={finish}
         onPointerCancel={() => {
-          if (drag.current) move.current.go(Math.round(drag.current.start))
           drag.current = null
         }}
       >
@@ -238,7 +305,7 @@ function Hero({ template, onCover }) {
           </button>
         ))}
       </div>
-      <div className="reelNav">
+      <div className="reelNav" {...playbackEvents}>
         <button
           aria-label="Previous cover"
           onClick={() => move.current.step(-1)}
@@ -257,6 +324,16 @@ function Hero({ template, onCover }) {
         </div>
         <button aria-label="Next cover" onClick={() => move.current.step(1)}>
           <Icon name="right" />
+        </button>
+        <button
+          className="autoplay"
+          aria-label={paused ? 'Play carousel' : 'Pause carousel'}
+          onClick={() => {
+            playback.current.keyboard = false
+            setPaused(!paused)
+          }}
+        >
+          <Icon name={paused ? 'play' : 'pause'} />
         </button>
       </div>
       {preview !== null && (
