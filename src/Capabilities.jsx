@@ -362,7 +362,8 @@ export default function Capabilities() {
             </div>
             <span className="stageTimecode" aria-live="off">
               <span className="recDot" />
-              {formatted(time)} / 00:15.0
+              {formatted(time)}
+              <span className="stripExtra"> / 00:15.0</span>
             </span>
             <span className="exportTag">24 fps · AAC</span>
           </div>

@@ -426,6 +426,10 @@
     justify-self: start;
   }
 }
+.clipSlide:nth-child(2) .clipMeta {
+  left: auto;
+  right: 10px;
+}
 @media (max-width: 740px) {
   .composerStage {
     aspect-ratio: 12 / 7.5;
@@ -436,6 +440,15 @@
   .clipMeta {
     display: none;
   }
+  .timelineRow {
+    gap: 10px;
+  }
+  .waveformScrub {
+    gap: 1.5px;
+  }
+  .waveformScrub i:nth-child(even) {
+    display: none;
+  }
   .stripContent {
     font-size: 7px;
     letter-spacing: 0.08em;
@@ -443,6 +456,7 @@
   .stageTimecode {
     font-size: 10px;
     padding: 5px 8px;
+    flex: none;
   }
   .specStrip {
     justify-content: flex-start;
