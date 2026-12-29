@@ -19,6 +19,7 @@ import { Icon, Modal, Studio, source, slideCount } from './ui'
 import { reelMotion } from './reelMotion'
 import './style.css'
 import { Dock, Shapes } from './Enhance'
+import Capabilities from './Capabilities'
 
 gsap.registerPlugin(ScrollTrigger)
 const Scene = lazy(() => import('./Scene'))
@@ -229,6 +230,7 @@ function Hero({ template, onCover }) {
         <Logo />
         <nav className={menu ? 'open' : ''} onClick={() => setMenu(false)}>
           <a href="#templates">Templates</a>
+          <a href="#studio">Studio</a>
           <a href="#shape">Formats</a>
           <a href="#tools">Stickers</a>
           <a href="#text">Text effects</a>
@@ -260,9 +262,9 @@ function Hero({ template, onCover }) {
           </em>
         </h1>
         <p>
-          Turn photos and clips into seamless carousels with
-          <br className="wide" /> editable templates, stickers and expressive
-          type.
+          Turn photos and clips into seamless carousels with video, music &amp;
+          <br className="wide" /> expressive type — 100% local in your browser
+          and Android.
         </p>
         <div className="actions">
           <Studio>Start creating</Studio>
@@ -477,8 +479,8 @@ function Tools() {
             <em>yours.</em>
           </h2>
           <p>
-            Tap the photo to move the star and ring. Try a few placements, then
-            hide them to compare.
+            Tap the photo to place the glossy 3D star, ring and heart. Move your
+            cursor to catch the light, then hide them to compare.
           </p>
         </div>
         <article className="sticker" style={{ cursor: stickers ? 'crosshair' : 'default' }}>
@@ -562,12 +564,28 @@ const coverTemplates = [
 function App() {
   const [cover, setCover] = useState(0)
   const [template, setTemplate] = useState('46')
+  const main = useRef()
+  useEffect(() => {
+    let frame = 0
+    const refresh = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => ScrollTrigger.refresh())
+    }
+    const ro = new ResizeObserver(refresh)
+    ro.observe(main.current)
+    document.fonts.ready.then(refresh)
+    return () => {
+      ro.disconnect()
+      cancelAnimationFrame(frame)
+    }
+  }, [])
   return (
     <>
       <a className="skip" href="#templates">Skip to templates</a>
-      <main>
+      <main ref={main}>
         <Hero onCover={setCover} template={template} />
         <Gallery coverId={coverTemplates[cover]} onVisible={setTemplate} />
+        <Capabilities />
         <Shapes />
         <Tools />
         <Lettering />
@@ -575,6 +593,7 @@ function App() {
       </main>
       <footer>
         <Logo />
+        <span style={{ color: '#999', fontSize: 13 }}>Web &amp; Android · 100% local</span>
         <a href="https://saikumar305.github.io/folia/privacy.html">Privacy</a>
         <a href="#top">Back to top ↑</a>
       </footer>

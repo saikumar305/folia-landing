@@ -1,6 +1,6 @@
 .dock {
   position: fixed; z-index: 25; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  display: flex; align-items: center; gap: 24px; padding: 8px 8px 8px 24px;
+  display: flex; align-items: center; gap: 22px; padding: 8px 8px 8px 22px;
   max-width: calc(100vw - 24px); border-radius: 50px; overflow: hidden;
   background: #191919e8; backdrop-filter: blur(14px); border: 1px solid #ffffff25;
   translate: -50% 160%; opacity: 0; transition: translate .45s var(--ease), opacity .3s;
@@ -11,7 +11,7 @@
   background: var(--orange); transform-origin: left; transform: scaleX(var(--read, 0));
 }
 .dock nav {
-  position: static; transform: none; display: flex; gap: 22px; font-size: 14px; white-space: nowrap;
+  position: static; transform: none; display: flex; gap: 20px; font-size: 14px; white-space: nowrap;
   scrollbar-width: none; -ms-overflow-style: none;
 }
 .dock nav::-webkit-scrollbar { display: none; }
@@ -21,32 +21,55 @@
 .dock .pill { padding: 11px 18px; font-size: 14px; white-space: nowrap; flex: none; }
 
 #shape {
-  display: grid; grid-template-columns: 1fr 1.2fr; gap: 6vw; align-items: center;
+  display: grid; grid-template-columns: 0.9fr 1.15fr; gap: 5vw; align-items: center;
   max-width: 1780px; margin: auto; padding: clamp(65px, 7.5vw, 135px) var(--edge);
 }
-#shape p { color: #bdbcbf; line-height: 1.5; margin: 24px 0 30px; max-width: 40ch; }
+#shape p { color: #bdbcbf; line-height: 1.5; margin: 22px 0 28px; max-width: 40ch; }
 .shapeChoices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .shapeChoices button {
   display: grid; grid-template-columns: 28px 1fr; column-gap: 12px; align-items: center; text-align: left;
   padding: 14px; border-radius: 16px; border: 1px solid #ffffff25;
 }
 .shapeChoices i { grid-row: span 2; height: 30px; justify-self: center; border: 2px solid; border-radius: 4px; }
-.shapeChoices small { color: #999; }
+.shapeChoices small { color: #999; font-size: 12px; }
 .shapeChoices button[aria-pressed='true'] { border-color: var(--orange); background: #ff65461c; }
-.shapeStage { --h: min(560px, 68svh, 70vw); height: var(--h); display: grid; place-items: center; }
-.shapeStage figure {
-  margin: 0; position: relative; overflow: hidden; border-radius: 16px;
-  height: var(--h); width: var(--h);
-  clip-path: inset(0 var(--ix, 10%) 0 var(--ix, 10%) round 16px);
-  transition: clip-path .55s var(--ease);
+
+.shapeStage {
+  display: grid; place-items: center;
+  background: #171718; border: 1px solid #ffffff16; border-radius: 26px;
+  padding: clamp(20px, 3vw, 38px);
 }
-.shapeStage img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.shapeStage figcaption {
-  position: absolute; right: 12px; bottom: 12px; padding: 6px 12px; border-radius: 20px;
-  background: #000a; font-size: 14px;
-  transform: translateX(calc(var(--h) * var(--ix-frac, 0.1) * -1));
-  transition: transform .55s var(--ease);
+.stripWrap { width: 100%; display: grid; gap: 16px; }
+.stripSlides {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0; border-radius: 14px; overflow: hidden;
+  box-shadow: 0 20px 50px #0006;
 }
+.stripSlides figure {
+  margin: 0; position: relative; overflow: hidden; background: #222;
+  transition: aspect-ratio .45s var(--ease);
+}
+.stripSlides figure + figure {
+  border-left: 1.5px dashed #ffffff66;
+}
+.stripSlides img {
+  height: 100%; max-width: none; display: block; object-fit: cover;
+}
+.slideTag {
+  position: absolute; left: 10px; bottom: 10px;
+  width: 22px; height: 22px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: #000b; font-size: 11px; font-weight: 700;
+}
+.stripMeta {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 13px; color: #bbb;
+}
+.stripDots { display: flex; gap: 6px; }
+.stripDots i {
+  width: 6px; height: 6px; border-radius: 50%; background: #ffffff38;
+}
+.stripDots i.active { background: var(--orange); width: 18px; border-radius: 6px; }
 
 h1 svg path { stroke-dasharray: 620; animation: draw 1.1s .55s var(--ease) both; }
 @keyframes draw { from { stroke-dashoffset: 620; } }
@@ -54,19 +77,21 @@ h1 svg path { stroke-dasharray: 620; animation: draw 1.1s .55s var(--ease) both;
 .skip { position: fixed; left: 12px; top: -80px; z-index: 40; padding: 12px 18px; border-radius: 30px; background: var(--white); color: var(--ink); }
 .skip:focus { top: 12px; }
 
+@media (max-width: 900px) {
+  #shape { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 740px) {
   .dock { padding: 6px 6px 6px 14px; gap: 10px; max-width: calc(100vw - 16px); }
-  .dock nav { overflow-x: auto; gap: 12px; min-width: 0; font-size: 13px; }
+  .dock nav { overflow-x: auto; gap: 10px; min-width: 0; font-size: 12px; }
   .dock nav a { padding: 8px 0; }
-  .dock .pill { padding: 9px 12px; font-size: 13px; gap: 6px; }
-  .dock .pill svg { width: 16px; height: 16px; }
+  .dock .pill { padding: 9px 11px; font-size: 12px; gap: 5px; }
+  .dock .pill svg { width: 15px; height: 15px; }
   .dockFull { display: none; }
-  #shape { grid-template-columns: minmax(0, 1fr); }
-  .shapeStage { --h: min(430px, 92vw); }
+  .shapeChoices small { font-size: 11px; }
   .ticks button { width: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dock, .shapeStage figure, .shapeStage figcaption { transition: none; }
+  .dock, .stripSlides figure { transition: none; }
   h1 svg path { animation: none; }
 }
-footer { padding-bottom: 100px; }
+footer { padding-bottom: 100px; flex-wrap: wrap; gap: 12px; }

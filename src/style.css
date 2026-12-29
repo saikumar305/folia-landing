@@ -687,7 +687,7 @@ article > span {
   border-radius: clamp(24px, 4vw, 64px);
   background: #f6f4ee;
   color: #171717;
-  height: 365svh;
+  height: 275svh;
 }
 .stage {
   display: grid;
@@ -1005,7 +1005,7 @@ h1 svg {
     max-height: 480px;
   }
   #text {
-    height: 340svh;
+    height: 255svh;
   }
   .stage {
     display: flex;
