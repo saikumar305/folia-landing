@@ -1,5 +1,4 @@
 import { useLayoutEffect, useState, useRef } from 'react'
-import { gsap } from 'gsap'
 import { Modal, Icon, source } from './ui'
 import designs from './designs.json'
 
@@ -103,7 +102,7 @@ function Viewer({ design, close }) {
     </Modal>
   )
 }
-export default function Gallery() {
+export default function Gallery({ coverId, onVisible }) {
   const [target, pick] = useState(0),
     [visible, show] = useState(0),
     [modal, setModal] = useState(null),
@@ -117,22 +116,8 @@ export default function Gallery() {
     pick((i) => wrap(i + delta))
   }
   useLayoutEffect(() => {
-    const mm = gsap.matchMedia()
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
-      gsap.from(stage.current, {
-        rotationX: 15,
-        scale: 0.9,
-        transformPerspective: 1200,
-        scrollTrigger: {
-          trigger: section.current,
-          start: 'top 95%',
-          end: 'top 24%',
-          scrub: true,
-        },
-      })
-    })
-    return () => mm.revert()
-  }, [])
+    pick(designs.findIndex((d) => d.id === coverId))
+  }, [coverId])
   useLayoutEffect(() => {
     const container = stage.current,
       image = new Image()
@@ -150,6 +135,7 @@ export default function Gallery() {
         if (previous?.src === image.src) return
         container.append(image)
         show(target)
+        onVisible(designs[target].id)
         if (
           !previous ||
           matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -172,7 +158,7 @@ export default function Gallery() {
     return () => {
       cancelled = true
     }
-  }, [target])
+  }, [target, onVisible])
   useLayoutEffect(() => {
     const el = rail.current,
       button = el.children[target]
@@ -213,42 +199,46 @@ export default function Gallery() {
             if (e.key === 'ArrowRight') step(1)
           }}
         />
-        <div className="bar caption">
-          <div aria-live="polite">
-            <strong>{design.name}</strong>
-            <span>
-              {design.category} · {count(design.id)} slides
-            </span>
+        <div className="galleryControls">
+          <div className="bar caption">
+            <div aria-live="polite">
+              <strong>{design.name}</strong>
+              <span>
+                {design.category} · {count(design.id)} slides
+              </span>
+            </div>
+            <div className="pager">
+              <button
+                aria-label="View slide by slide"
+                onClick={() => setModal('viewer')}
+              >
+                <Icon name="zoom" />
+              </button>
+              <button aria-label="Previous template" onClick={() => step(-1)}>
+                <Icon name="left" />
+              </button>
+              <button aria-label="Next template" onClick={() => step(1)}>
+                <Icon name="right" />
+              </button>
+            </div>
           </div>
-          <div className="pager">
-            <button
-              aria-label="View slide by slide"
-              onClick={() => setModal('viewer')}
-            >
-              <Icon name="zoom" />
-            </button>
-            <button aria-label="Previous template" onClick={() => step(-1)}>
-              <Icon name="left" />
-            </button>
-            <button aria-label="Next template" onClick={() => step(1)}>
-              <Icon name="right" />
-            </button>
+          {error && (
+            <p role="alert">
+              Preview unavailable. Please choose another design.
+            </p>
+          )}
+          <div className="rail" ref={rail}>
+            {designs.map((d, i) => (
+              <button
+                key={d.id}
+                onClick={() => pick(i)}
+                aria-pressed={i === target}
+                aria-label={d.name}
+              >
+                <Thumb design={d} />
+              </button>
+            ))}
           </div>
-        </div>
-        {error && (
-          <p role="alert">Preview unavailable. Please choose another design.</p>
-        )}
-        <div className="rail" ref={rail}>
-          {designs.map((d, i) => (
-            <button
-              key={d.id}
-              onClick={() => pick(i)}
-              aria-pressed={i === target}
-              aria-label={d.name}
-            >
-              <Thumb design={d} />
-            </button>
-          ))}
         </div>
       </div>
       {modal === 'library' && (

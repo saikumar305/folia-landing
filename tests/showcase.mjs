@@ -24,6 +24,68 @@ try {
       ),
     )
     const button = (name) => page.getByRole('button', { name, exact: true })
+    // Pick a cover manually, then travel through the same transition both ways.
+    assert.equal(await page.getByText('Paper cutouts').count(), 0)
+    await page.evaluate(() => {
+      const hero = document.querySelector('.hero')
+      scrollTo({
+        top: Math.max(0, hero.offsetHeight - innerHeight),
+        behavior: 'instant',
+      })
+    })
+    await button('Next cover').click({ timeout: 4500 })
+    await page
+      .locator('.caption')
+      .getByText('New Drop')
+      .waitFor({ state: 'attached' })
+    const scrollToPhase = (phase) =>
+      page.evaluate((fraction) => {
+        const node = document.querySelector('#templates')
+        const reel = document.querySelector('.reel').getBoundingClientRect()
+        const hero = document.querySelector('.hero')
+        const start = Math.max(
+          0,
+          scrollY + reel.top + 0.39 * reel.height - innerHeight * 0.66,
+          hero.offsetHeight - innerHeight + 24,
+        )
+        scrollTo({
+          top: start + (node.offsetTop - 12 - start) * fraction,
+          behavior: 'instant',
+        })
+      }, phase)
+    for (const phase of [0.65, 1, 0.65, 0, 1]) {
+      await scrollToPhase(phase)
+      await page.waitForFunction(
+        (phase) => {
+          const reel = document.querySelector('.reel'),
+            target = document.querySelector('.panorama')
+          if (phase === 1)
+            return (
+              target.style.opacity === '1' &&
+              getComputedStyle(reel.firstElementChild).visibility === 'hidden'
+            )
+          if (!phase)
+            return (
+              !reel.inert &&
+              getComputedStyle(reel.firstElementChild).visibility === 'visible'
+            )
+          const parts = Array.from(reel.querySelectorAll('.slice')).filter(
+            (x) => x.style.clipPath !== 'inset(100% 0px 0px)',
+          )
+          return (
+            reel.inert &&
+            target.style.opacity === '0' &&
+            parts.some(
+              (x) =>
+                x.style.backgroundImage.includes('36.webp') &&
+                parseFloat(x.style.clipPath.slice(6)) < 60,
+            )
+          )
+        },
+        phase,
+        { timeout: 4000 },
+      )
+    }
     await button('Browse all 19').click()
     await button('Travel').click()
     await page

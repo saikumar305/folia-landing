@@ -2,6 +2,7 @@ import { useState, useLayoutEffect, useRef } from 'react'
 import '@fontsource/archivo-black/latin.css'
 import '@fontsource/bebas-neue/latin.css'
 import '@fontsource/pacifico/latin.css'
+import { gsap } from 'gsap'
 import { paintLine } from './folia/paint'
 
 const styles = [
@@ -76,6 +77,24 @@ export default function Lettering() {
   const root = useRef(),
     stage = useRef(),
     manual = useRef(null)
+  useLayoutEffect(() => {
+    const mm = gsap.matchMedia()
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      gsap.from(stage.current.querySelectorAll('.editor,.sample'), {
+        y: 68,
+        scale: 0.94,
+        stagger: 0.08,
+        ease: 'power1.out',
+        scrollTrigger: {
+          trigger: root.current,
+          start: 'top 86%',
+          end: 'top 10%',
+          scrub: true,
+        },
+      })
+    })
+    return () => mm.revert()
+  }, [])
   useLayoutEffect(() => {
     const mq = matchMedia('(prefers-reduced-motion: no-preference)')
     function sync() {

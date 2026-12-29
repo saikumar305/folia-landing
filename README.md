@@ -10,11 +10,11 @@ src/folia contains Studio's canvas lettering implementation, font helpers and gr
 
 ## Verification
 
-Run `npx playwright install chromium`, serve the build with `npm run preview`, then run `npm test`. To use a local Chrome binary set CHROME_PATH. The tests check the visual browser, individual slide navigation, repeated template changes and the full lettering sequence in both directions. Reduced motion keeps manual selection available.
+Run `npx playwright install chromium`, serve the build with `npm run preview`, then run `npm test`. To use a local Chrome binary set CHROME_PATH. The tests check the cover-to-template animation in both directions, the visual browser, individual slide navigation, repeated template changes and the full lettering sequence in both directions. Reduced motion keeps manual selection available.
 
 ## Landing artwork
 
-The draggable hero covers are original examples. The gallery uses the actual Studio renders above. The demo is an animated walkthrough of Slow Sundays. The interactive sticker panel illustrates compositing on the landing page, and Studio opens separately.
+The draggable hero covers are original examples. The coverTemplates mapping in main.jsx pairs each cover with a Studio render. reelMotion.js measures the cover and panorama geometry on scroll refresh, then assembles three image slices into the selected gallery preview. Reduced motion leaves the gallery visible without the handoff. The gallery uses the actual Studio renders above. The demo is an animated walkthrough of Slow Sundays. The interactive sticker panel illustrates compositing on the landing page, and Studio opens separately.
 
 The coast sheet comes from Folia Studio. The other photos under public/photos come from Unsplash.
 

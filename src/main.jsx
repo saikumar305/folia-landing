@@ -16,6 +16,7 @@ import '@fontsource/permanent-marker/latin.css'
 import Gallery from './Gallery'
 import Lettering from './Lettering'
 import { Icon, Modal, Studio, source } from './ui'
+import { reelMotion } from './reelMotion'
 import './style.css'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -59,7 +60,7 @@ function Print({ i }) {
     </div>
   )
 }
-function Hero() {
+function Hero({ template, onCover }) {
   const [preview, setPreview] = useState(null)
   const [menu, setMenu] = useState(false)
   const [demo, setDemo] = useState(false)
@@ -72,27 +73,13 @@ function Hero() {
     const items = Array.from(row.current.children),
       n = items.length,
       wrap = gsap.utils.wrap(-n / 2, n / 2)
-    const model = { position: 0, spread: 0 }
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
     let target = 0
-    function draw() {
-      const pos = model.position,
-        nearest = Math.round(pos)
-      items.forEach((el, i) => {
-        const k = wrap(i - pos),
-          s = model.spread
-        el.style.transform =
-          'translate(-50%,-50%) translate3d(' +
-          (k * (108 + s * 10) + s * 28) +
-          '%,' +
-          k * k * (4.3 - s * 3.9) +
-          '%,0) rotate(' +
-          k * (6 - s * 5) +
-          'deg)'
-        el.style.visibility = Math.abs(k) > 4.4 ? 'hidden' : 'visible'
-      })
-      setActive(((nearest % n) + n) % n)
-    }
+    const { model, draw, dispose } = reelMotion(
+      root.current,
+      row.current,
+      (nearest) => setActive(((nearest % n) + n) % n),
+    )
     function go(value, instant = false) {
       target = value
       gsap.to(model, {
@@ -130,23 +117,16 @@ function Hero() {
         ease: 'power3.out',
         stagger: { each: 0.06, from: 'center' },
       })
-      gsap.to(model, {
-        spread: 1,
-        onUpdate: draw,
-        ease: 'none',
-        scrollTrigger: {
-          trigger: root.current,
-          start: 'top top',
-          end: 'bottom 40%',
-          scrub: true,
-        },
-      })
     })
     return () => {
+      dispose()
       mm.revert()
       gsap.killTweensOf(model)
     }
   }, [])
+  useEffect(() => {
+    onCover(active)
+  }, [active, onCover])
   function start(e) {
     if (e.button !== 0 || !e.isPrimary) return
     drag.current = {
@@ -175,7 +155,7 @@ function Hero() {
         <Logo />
         <nav className={menu ? 'open' : ''} onClick={() => setMenu(false)}>
           <a href="#templates">Templates</a>
-          <a href="#tools">Creative tools</a>
+          <a href="#tools">Stickers</a>
           <a href="#text">Text effects</a>
         </nav>
         <Studio>Open Studio</Studio>
@@ -250,6 +230,11 @@ function Hero() {
             }}
           >
             <Print i={i} />
+            <span
+              aria-hidden="true"
+              className="slice"
+              style={{ backgroundImage: 'url(' + source(template) + ')' }}
+            />
           </button>
         ))}
       </div>
@@ -358,8 +343,7 @@ function Demo({ close }) {
 }
 
 function Tools() {
-  const [split, setSplit] = useState(52),
-    [stickers, setStickers] = useState(true),
+  const [stickers, setStickers] = useState(true),
     [ready, setReady] = useState(false)
   const root = useRef()
   useEffect(() => {
@@ -378,9 +362,10 @@ function Tools() {
   useLayoutEffect(() => {
     const mm = gsap.matchMedia()
     mm.add('(prefers-reduced-motion: no-preference)', () => {
-      gsap.from(root.current.querySelectorAll('article'), {
-        y: 90,
-        stagger: 0.25,
+      gsap.from(root.current.querySelectorAll('.stickerCopy, .sticker'), {
+        y: 68,
+        scale: 0.94,
+        stagger: 0.08,
         ease: 'power1.out',
         scrollTrigger: {
           trigger: root.current,
@@ -394,29 +379,18 @@ function Tools() {
   }, [])
   return (
     <section id="tools" ref={root}>
-      <h2>
-        Make it <em>yours.</em>
-      </h2>
       <div className="tools">
-        <article className="compare" style={{ '--cut': split + '%' }}>
-          <div className="after" />
-          <div className="line">
-            <Icon name="swap" />
-          </div>
-          <h3>Paper cutouts</h3>
-          <span>Drag to reveal</span>
-          <input
-            aria-label="Reveal paper cutout"
-            type="range"
-            min="0"
-            max="100"
-            value={split}
-            onChange={(e) => setSplit(e.target.value)}
-          />
-        </article>
+        <div className="stickerCopy">
+          <h2>
+            Make it <br />
+            <em>yours.</em>
+          </h2>
+          <p>
+            Tap the photo to move the star and ring. Try a few placements, then
+            hide them to compare.
+          </p>
+        </div>
         <article className="sticker">
-          <h3>Sticker play</h3>
-          <span>Tap to place a sticker</span>
           {stickers && ready && (
             <Suspense fallback={null}>
               <Scene />
@@ -481,12 +455,27 @@ function Finale() {
     </section>
   )
 }
+const coverTemplates = [
+  '46',
+  '36',
+  '32',
+  '47',
+  '43',
+  '49',
+  '38',
+  '20',
+  '10',
+  '24',
+  '18',
+]
 function App() {
+  const [cover, setCover] = useState(0)
+  const [template, setTemplate] = useState('46')
   return (
     <>
       <main>
-        <Hero />
-        <Gallery />
+        <Hero onCover={setCover} template={template} />
+        <Gallery coverId={coverTemplates[cover]} onVisible={setTemplate} />
         <Tools />
         <Lettering />
         <Finale />

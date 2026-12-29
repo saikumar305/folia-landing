@@ -9,7 +9,6 @@ const paths = {
   play: 'M6 3v18l14-9Z',
   pause: 'M8 4v16M16 4v16',
   grid: 'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z',
-  swap: 'm9 7-5 5 5 5m6-10 5 5-5 5',
   zoom: 'M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6',
 }
 export function Icon({ name }) {
