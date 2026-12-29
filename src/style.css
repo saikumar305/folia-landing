@@ -106,6 +106,10 @@ header,
 footer {
   padding: 24px var(--edge);
 }
+header {
+  position: relative;
+  z-index: 30;
+}
 .brand {
   font-size: 34px;
   letter-spacing: -0.07em;
@@ -1136,7 +1140,7 @@ h1 svg {
   position: absolute;
   display: flex;
   gap: 1vw;
-  width: 145%;
+  width: 165%;
   height: 50%;
   left: 0;
   top: -0.5vw;

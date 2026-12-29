@@ -3,7 +3,10 @@ import '@fontsource/archivo-black/latin.css'
 import '@fontsource/bebas-neue/latin.css'
 import '@fontsource/pacifico/latin.css'
 import { gsap } from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { paintLine } from './folia/paint'
+
+gsap.registerPlugin(ScrollTrigger)
 
 const styles = [
   ['Wavy', 'Archivo Black', '#fffdb3', 18],
@@ -16,8 +19,12 @@ const styles = [
 ]
 function Poster({ style, words, active }) {
   const canvas = useRef()
+  const renderedKey = useRef('')
   const [name, font, color, photo, accent] = style
   useLayoutEffect(() => {
+    const key = words.trim() || 'Good vibes'
+    // Only redraw the active canvas immediately so typing doesn't repaint 7 hidden 1600×570 canvases.
+    if (!active || renderedKey.current === key) return
     const el = canvas.current,
       ctx = el.getContext('2d')
     const caption = {
@@ -35,7 +42,7 @@ function Poster({ style, words, active }) {
       paintLine(
         ctx,
         caption,
-        words.trim() || 'Good vibes',
+        key,
         0,
         1400,
         font === 'Bebas Neue' ? 330 : 260,
@@ -44,13 +51,14 @@ function Poster({ style, words, active }) {
     }
     let live = true
     draw()
+    renderedKey.current = key
     document.fonts.load('100px "' + font + '"').then(() => {
       if (live) draw()
     })
     return () => {
       live = false
     }
-  }, [words, style])
+  }, [words, style, active, name, font, color, accent])
   return (
     <div
       className={'effect' + (active ? ' current' : '')}
@@ -92,48 +100,28 @@ export default function Lettering() {
           scrub: true,
         },
       })
+      ScrollTrigger.create({
+        trigger: root.current,
+        start: 'top top',
+        end: () => '+=' + Math.max(1, root.current.offsetHeight - stage.current.offsetHeight),
+        onUpdate(self) {
+          if (manual.current !== null && Math.abs(scrollY - manual.current) < 60)
+            return
+          manual.current = null
+          const i = Math.min(
+            styles.length - 1,
+            Math.floor(self.progress * styles.length),
+          )
+          set(i)
+        },
+      })
     })
     return () => mm.revert()
   }, [])
-  useLayoutEffect(() => {
-    const mq = matchMedia('(prefers-reduced-motion: no-preference)')
-    function sync() {
-      const area = root.current,
-        range = area.offsetHeight - stage.current.offsetHeight
-      if (!mq.matches || range <= 1) return
-      const progress = Math.min(
-        1,
-        Math.max(0, -area.getBoundingClientRect().top / range),
-      )
-      const i = Math.min(
-        styles.length - 1,
-        Math.floor(progress * styles.length),
-      )
-      if (manual.current !== null && Math.abs(scrollY - manual.current) < 50)
-        return
-      manual.current = null
-      set(i)
-    }
-    sync()
-    window.addEventListener('scroll', sync, { passive: true })
-    window.addEventListener('resize', sync)
-    return () => {
-      window.removeEventListener('scroll', sync)
-      window.removeEventListener('resize', sync)
-    }
-  }, [])
   function choose(i) {
-    const area = root.current,
-      range = area.offsetHeight - stage.current.offsetHeight
+    // Switch the preview in place instead of jumping the user's scroll position.
+    manual.current = scrollY
     set(i)
-    if (range > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const top =
-        scrollY +
-        area.getBoundingClientRect().top +
-        (range * (i + 0.5)) / styles.length
-      window.scrollTo({ top, behavior: 'instant' })
-      manual.current = scrollY
-    }
   }
   return (
     <section id="text" ref={root}>

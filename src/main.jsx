@@ -15,7 +15,7 @@ import '@fontsource/caveat/latin-700.css'
 import '@fontsource/permanent-marker/latin.css'
 import Gallery from './Gallery'
 import Lettering from './Lettering'
-import { Icon, Modal, Studio, source } from './ui'
+import { Icon, Modal, Studio, source, slideCount } from './ui'
 import { reelMotion } from './reelMotion'
 import './style.css'
 import { Dock, Shapes } from './Enhance'
@@ -169,22 +169,27 @@ function Hero({ template, onCover }) {
         draw()
       }
       gsap.ticker.add(tick)
-      gsap.from('.headline > *', {
-        y: 24,
-        opacity: 0,
-        duration: 0.75,
-        stagger: 0.08,
-        ease: 'power3.out',
-      })
-      gsap.from('.print', {
-        yPercent: 45,
-        opacity: 0,
-        rotation: 7,
-        duration: 0.92,
-        ease: 'power3.out',
-        stagger: { each: 0.06, from: 'center' },
-      })
-      return () => gsap.ticker.remove(tick)
+      const ctx = gsap.context(() => {
+        gsap.from('.headline > *', {
+          y: 24,
+          opacity: 0,
+          duration: 0.75,
+          stagger: 0.08,
+          ease: 'power3.out',
+        })
+        gsap.from('.print', {
+          yPercent: 45,
+          opacity: 0,
+          rotation: 7,
+          duration: 0.92,
+          ease: 'power3.out',
+          stagger: { each: 0.06, from: 'center' },
+        })
+      }, root.current)
+      return () => {
+        ctx.revert()
+        gsap.ticker.remove(tick)
+      }
     })
     return () => {
       dispose()
@@ -269,6 +274,7 @@ function Hero({ template, onCover }) {
       </div>
       <div
         className="reel"
+        data-slides={slideCount(template)}
         {...playbackEvents}
         ref={row}
         role="group"
@@ -475,10 +481,10 @@ function Tools() {
             hide them to compare.
           </p>
         </div>
-        <article className="sticker">
-          {stickers && ready && (
+        <article className="sticker" style={{ cursor: stickers ? 'crosshair' : 'default' }}>
+          {ready && (
             <Suspense fallback={null}>
-              <Scene />
+              <Scene visible={stickers} />
             </Suspense>
           )}
           <button
