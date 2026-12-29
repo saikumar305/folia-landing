@@ -37,11 +37,12 @@ function tearEdgePoints(width, baseY, seed, depth, direction = 1, band = 0) {
     const x = (i / steps) * width
     const d = x * 0.9
     const rough =
-      0.34 +
+      0.37 +
       0.26 * smoothNoise(seed, d / 165) +
       0.18 * smoothNoise(seed + 11, d / 54) +
-      0.095 * smoothNoise(seed + 23, d / 18) +
-      0.048 * smoothNoise(seed + 37, d / 5.4) +
+      0.14 * smoothNoise(seed + 23, d / 18) +
+      0.07 * smoothNoise(seed + 31, d / 10) +
+      0.065 * smoothNoise(seed + 37, d / 5.4) +
       0.024 * smoothNoise(seed + 49, d / 2.2)
     const pulpWave = Math.min(
       1.05,
