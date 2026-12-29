@@ -93,14 +93,13 @@
 }
 .clipProgress {
   position: absolute;
-  left: 10px;
-  right: 10px;
-  top: 10px;
-  height: 3px;
-  border-radius: 3px;
-  background: #ffffff40;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 4px;
+  background: #0006;
   overflow: hidden;
-  z-index: 6;
+  z-index: 8;
 }
 .clipProgress i {
   display: block;
@@ -110,8 +109,8 @@
 }
 .clipMeta {
   position: absolute;
-  left: 12px;
-  top: 20px;
+  left: 10px;
+  top: 19%;
   font: 700 10px/1 monospace;
   letter-spacing: 0.08em;
   padding: 5px 8px;
@@ -137,17 +136,17 @@
 }
 .stripTop {
   top: -2px;
-  height: 19%;
+  height: 16%;
 }
 .stripMid {
-  top: 50%;
-  height: 28%;
-  transform: translateY(-20%) rotate(-1.2deg);
+  top: 63%;
+  height: 26%;
+  transform: translateY(-50%) rotate(-1deg);
   z-index: 4;
 }
 .stripBottom {
   bottom: -2px;
-  height: 16%;
+  height: 15%;
 }
 .stripContent {
   position: absolute;
@@ -162,11 +161,11 @@
 }
 .stripTop .stripContent {
   align-items: flex-start;
-  padding-top: clamp(8px, 1.3vw, 18px);
+  padding-top: clamp(9px, 1.3vw, 18px);
 }
 .stripBottom .stripContent {
   align-items: flex-end;
-  padding-bottom: clamp(8px, 1.2vw, 16px);
+  padding-bottom: clamp(8px, 1.1vw, 15px);
 }
 .stripType,
 .nakedType {
@@ -181,12 +180,12 @@
 }
 .stripType b,
 .nakedType b {
-  font: 700 clamp(22px, 3.6vw, 54px)/1 'DM Sans Variable', sans-serif;
+  font: 700 clamp(20px, 3.4vw, 50px)/1 'DM Sans Variable', sans-serif;
   color: #171412;
 }
 .stripType em,
 .nakedType em {
-  font: italic clamp(22px, 3.8vw, 56px)/1 'DM Serif Display', Georgia, serif;
+  font: italic clamp(20px, 3.6vw, 52px)/1 'DM Serif Display', Georgia, serif;
   color: var(--orange);
   letter-spacing: -0.04em;
 }
@@ -194,7 +193,8 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: 54%;
+  top: 63%;
+  transform: translateY(-50%);
   z-index: 4;
   pointer-events: none;
   text-shadow: 0 8px 30px #000b;
@@ -203,17 +203,17 @@
   color: #fff;
 }
 
-/* Cutout shape photo crossing Slide 1 | Slide 2 seam */
+/* Cutout shape photo crossing Slide 1 | Slide 2 seam in upper open band */
 .collageMask {
   position: absolute;
   left: 33.333%;
-  top: 39%;
-  width: clamp(92px, 17%, 220px);
+  top: 32%;
+  width: clamp(72px, 13.5%, 175px);
   aspect-ratio: 1;
   transform: translate(-50%, -50%) rotate(-4deg);
   z-index: 5;
   pointer-events: none;
-  filter: drop-shadow(0 16px 26px #0008);
+  filter: drop-shadow(0 14px 24px #0008);
 }
 .composerShell.isPlaying .collageMask {
   animation: gentleFloat 5s ease-in-out infinite alternate;
@@ -258,18 +258,16 @@
   pointer-events: none;
 }
 .stageTimecode {
-  position: absolute;
-  right: 12px;
-  top: 20px;
-  z-index: 7;
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 5px 10px;
+  padding: 6px 10px;
   border-radius: 20px;
-  background: #000b;
+  background: #101011;
+  border: 1px solid #ffffff1a;
   font: 700 11px/1 monospace;
   color: #fff;
+  white-space: nowrap;
 }
 .recDot {
   width: 7px;
@@ -433,20 +431,18 @@
     aspect-ratio: 12 / 7.5;
     min-height: 220px;
   }
-  .exportTag {
+  .exportTag,
+  .stripExtra,
+  .clipMeta {
     display: none;
   }
   .stripContent {
     font-size: 7px;
     letter-spacing: 0.08em;
   }
-  .clipMeta {
-    font-size: 8px;
-    padding: 4px 6px;
-  }
   .stageTimecode {
-    font-size: 9px;
-    padding: 4px 7px;
+    font-size: 10px;
+    padding: 5px 8px;
   }
   .specStrip {
     justify-content: flex-start;

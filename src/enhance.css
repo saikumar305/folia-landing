@@ -56,10 +56,10 @@
   height: 100%; max-width: none; display: block; object-fit: cover;
 }
 .slideTag {
-  position: absolute; left: 10px; top: 10px;
+  position: absolute; left: 10px; bottom: 10px;
   width: 22px; height: 22px; border-radius: 50%;
   display: grid; place-items: center;
-  background: #000a; font-size: 11px; font-weight: 700;
+  background: #000b; font-size: 11px; font-weight: 700;
 }
 .stripMeta {
   display: flex; align-items: center; justify-content: space-between;

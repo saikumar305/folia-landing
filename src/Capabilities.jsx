@@ -118,10 +118,10 @@ const initialSlides = [
 ]
 
 const stickers = [
-  { name: 'Twinkle', color: '#f7ad21', d: 'M50 0Q54 46 100 50Q54 54 50 100Q46 54 0 50Q46 46 50 0Z', style: { left: '61%', top: '16%' }, anim: 'twinkle' },
-  { name: 'Hearts', color: '#ff4872', d: shapePaths.Heart, style: { left: '66.5%', top: '61%' }, anim: 'pulse' },
-  { name: 'Bloom', color: '#ee62ab', d: shapePaths.Flower, style: { left: '30%', top: '64%' }, anim: 'bloom' },
-  { name: 'Orbit', color: '#23b6ae', d: 'M0 50A50 50 0 1 1 100 50A50 50 0 1 1 0 50Z', style: { left: '90%', top: '20%' }, anim: 'orbit' },
+  { name: 'Bloom', color: '#ee62ab', d: shapePaths.Flower, style: { left: '14%', top: '33%' }, anim: 'bloom' },
+  { name: 'Twinkle', color: '#f7ad21', d: 'M50 0Q54 46 100 50Q54 54 50 100Q46 54 0 50Q46 46 50 0Z', style: { left: '53%', top: '28%' }, anim: 'twinkle' },
+  { name: 'Hearts', color: '#ff4872', d: shapePaths.Heart, style: { left: '69%', top: '34%' }, anim: 'pulse' },
+  { name: 'Orbit', color: '#23b6ae', d: 'M0 50A50 50 0 1 1 100 50A50 50 0 1 1 0 50Z', style: { left: '88%', top: '30%' }, anim: 'orbit' },
 ]
 
 const waveHeights = Array.from({ length: 48 }, (_, i) =>
@@ -233,8 +233,8 @@ export default function Capabilities() {
                 className="stripTop"
               >
                 <span>ISSUE 04 — SUMMER REEL</span>
-                <span>4:5 · SEAMLESS</span>
-                <span>01 → 03</span>
+                <span className="stripExtra">4:5 · SEAMLESS</span>
+                <span className="stripExtra">01 → 03</span>
               </TornStrip>
 
               <TornStrip
@@ -320,10 +320,6 @@ export default function Capabilities() {
             style={{ left: `${progress * 100}%` }}
             aria-hidden="true"
           />
-          <div className="stageTimecode" aria-live="off">
-            <span className="recDot" />
-            {formatted(time)} / 00:15.0 · 24 fps
-          </div>
         </div>
 
         {/* Single sleek playback + layer console */}
@@ -364,7 +360,11 @@ export default function Capabilities() {
               ))}
               <b className="waveHead" style={{ left: `${progress * 100}%` }} />
             </div>
-            <span className="exportTag">1080p · H.264 + AAC</span>
+            <span className="stageTimecode" aria-live="off">
+              <span className="recDot" />
+              {formatted(time)} / 00:15.0
+            </span>
+            <span className="exportTag">24 fps · AAC</span>
           </div>
 
           <div className="layerControls">
