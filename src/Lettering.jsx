@@ -1,131 +1,168 @@
-import { useLayoutEffect, useRef, useState } from 'react'
-import { gsap } from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { useState, useLayoutEffect, useRef } from 'react'
 import '@fontsource/archivo-black/latin.css'
 import '@fontsource/bebas-neue/latin.css'
 import '@fontsource/pacifico/latin.css'
 import { paintLine } from './folia/paint'
 
 const styles = [
-  ['Wavy', 'Archivo Black', '#fff4bd', '#e64730'],
-  ['Hollow', 'Bebas Neue', '#ffffcf', '#303ec6'],
-  ['Retro', 'Pacifico', '#ffecaa', '#ff88ad', '#991d40'],
-  ['Neon glow', 'Pacifico', '#fff', '#241032', '#ff30af'],
-  ['Split', 'Archivo Black', '#fff', '#18181c', '#27d6ff'],
-  ['Outline', 'Archivo Black', '#ffc543', '#bcb0ff', '#241535'],
-  ['Shadow', 'Bebas Neue', '#fff', '#115849', '#09291c'],
+  ['Wavy', 'Archivo Black', '#fffdb3', 18],
+  ['Hollow', 'Bebas Neue', '#fff', 23],
+  ['Retro', 'Pacifico', '#ffefbd', 2, '#c72c30'],
+  ['Neon glow', 'Pacifico', '#fff', 7, '#ff2fc1'],
+  ['Split', 'Archivo Black', '#fff', 26, '#40f3ff'],
+  ['Outline', 'Archivo Black', '#ffcb46', 12, '#421534'],
+  ['Shadow', 'Bebas Neue', '#fff', 17, '#003d2c'],
 ]
-export default function Lettering() {
-  const [words, setWords] = useState('Good vibes')
-  const [index, setIndex] = useState(0)
-  const canvas = useRef(),
-    root = useRef(),
-    manual = useRef(false)
-  const [label, font, color, bg, accent] = styles[index]
+function Poster({ style, words, active }) {
+  const canvas = useRef()
+  const [name, font, color, photo, accent] = style
   useLayoutEffect(() => {
-    const mm = gsap.matchMedia()
-    mm.add(
-      '(prefers-reduced-motion: no-preference) and (min-height: 620px)',
-      () => {
-        ScrollTrigger.create({
-          trigger: root.current,
-          start: 'top top',
-          end: 'bottom bottom',
-          onUpdate: ({ progress }) => {
-            if (!manual.current) setIndex(Math.min(4, Math.floor(progress * 5)))
-          },
-        })
-      },
-    )
-    return () => mm.revert()
-  }, [])
-  useLayoutEffect(() => {
-    const c = canvas.current,
-      ctx = c.getContext('2d')
+    const el = canvas.current,
+      ctx = el.getContext('2d')
     const caption = {
       font,
       color,
       accent,
-      effect:
-        label === 'Wavy' ? 'Plain' : label === 'Neon glow' ? 'Glow' : label,
-      wave: label === 'Wavy' ? 60 : 0,
+      wave: name === 'Wavy' ? 62 : 0,
+      effect: name === 'Wavy' ? 'Plain' : name === 'Neon glow' ? 'Glow' : name,
     }
     function draw() {
-      ctx.clearRect(0, 0, c.width, c.height)
+      ctx.clearRect(0, 0, el.width, el.height)
       ctx.save()
-      ctx.translate(c.width / 2, c.height / 2)
+      ctx.translate(800, 285)
       ctx.textBaseline = 'middle'
       paintLine(
         ctx,
         caption,
         words.trim() || 'Good vibes',
         0,
-        1380,
-        font === 'Bebas Neue' ? 320 : 244,
+        1400,
+        font === 'Bebas Neue' ? 330 : 260,
       )
       ctx.restore()
     }
-    let active = true
+    let live = true
     draw()
     document.fonts.load('100px "' + font + '"').then(() => {
-      if (active) draw()
+      if (live) draw()
     })
     return () => {
-      active = false
+      live = false
     }
-  }, [words, index])
-  useLayoutEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const tween = gsap.fromTo(
-      canvas.current,
-      { scale: 0.84, rotation: -3, opacity: 0 },
-      {
-        opacity: 1,
-        rotation: 0,
-        scale: 1,
-        duration: 0.46,
-        ease: 'back.out(1.45)',
-      },
-    )
-    return () => tween.revert()
-  }, [index])
+  }, [words, style])
   return (
-    <section className="lab" id="text" ref={root}>
-      <div className="stage">
-        <h2>
-          Say it <em>your way.</em>
-        </h2>
-        <div className="sample" style={{ backgroundColor: bg }}>
-          <canvas
-            width="1600"
-            height="570"
-            ref={canvas}
-            aria-label={label + ' lettering preview'}
-          />
+    <div
+      className={'effect' + (active ? ' current' : '')}
+      aria-hidden={!active}
+      style={{
+        backgroundImage:
+          'linear-gradient(#10101118,#10101164),url(./photos/' +
+          photo +
+          '.jpg)',
+      }}
+    >
+      <canvas
+        ref={canvas}
+        width="1600"
+        height="570"
+        aria-label={name + ' lettering preview'}
+      />
+    </div>
+  )
+}
+export default function Lettering() {
+  const [words, setWords] = useState('Good vibes'),
+    [index, set] = useState(0)
+  const root = useRef(),
+    stage = useRef(),
+    manual = useRef(null)
+  useLayoutEffect(() => {
+    const mq = matchMedia('(prefers-reduced-motion: no-preference)')
+    function sync() {
+      const area = root.current,
+        range = area.offsetHeight - stage.current.offsetHeight
+      if (!mq.matches || range <= 1) return
+      const progress = Math.min(
+        1,
+        Math.max(0, -area.getBoundingClientRect().top / range),
+      )
+      const i = Math.min(
+        styles.length - 1,
+        Math.floor(progress * styles.length),
+      )
+      if (manual.current !== null && Math.abs(scrollY - manual.current) < 50)
+        return
+      manual.current = null
+      set(i)
+    }
+    sync()
+    window.addEventListener('scroll', sync, { passive: true })
+    window.addEventListener('resize', sync)
+    return () => {
+      window.removeEventListener('scroll', sync)
+      window.removeEventListener('resize', sync)
+    }
+  }, [])
+  function choose(i) {
+    const area = root.current,
+      range = area.offsetHeight - stage.current.offsetHeight
+    set(i)
+    if (range > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const top =
+        scrollY +
+        area.getBoundingClientRect().top +
+        (range * (i + 0.5)) / styles.length
+      window.scrollTo({ top, behavior: 'instant' })
+      manual.current = scrollY
+    }
+  }
+  return (
+    <section id="text" ref={root}>
+      <div className="stage" ref={stage}>
+        <div className="editor">
+          <h2>
+            Type with
+            <br /> <em>personality.</em>
+          </h2>
+          <label>
+            Edit your caption
+            <input
+              value={words}
+              placeholder="Good vibes"
+              maxLength={30}
+              onChange={(e) => setWords(e.target.value)}
+            />
+          </label>
+          <div className="tabs">
+            {styles.map(([name], i) => (
+              <button
+                key={name}
+                aria-pressed={i === index}
+                onClick={() => choose(i)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="tabs">
-          {styles.map(([name], i) => (
-            <button
-              key={name}
-              aria-pressed={index === i}
-              onClick={() => {
-                manual.current = true
-                setIndex(i)
-              }}
-            >
-              {name}
-            </button>
+        <div className="sample">
+          {styles.map((style) => (
+            <Poster
+              key={style[0]}
+              style={style}
+              active={style === styles[index]}
+              words={words}
+            />
           ))}
+          <div className="meter">
+            {styles.map(([name], i) => (
+              <span key={name} className={i <= index ? 'lit' : ''} />
+            ))}
+          </div>
+          <div className="effectName">
+            0{index + 1} / 0{styles.length}　 {styles[index][0]}
+          </div>
         </div>
-        <label>
-          Try your own text
-          <input
-            maxLength={32}
-            value={words}
-            placeholder="Good vibes"
-            onChange={(e) => setWords(e.target.value)}
-          />
-        </label>
       </div>
     </section>
   )

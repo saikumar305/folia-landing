@@ -10,7 +10,25 @@ src/folia contains Studio's canvas lettering implementation, font helpers and gr
 
 ## Verification
 
-Check the hero links, panorama assembly, manual design selection, phone slide view, keyboard controls, scroll-driven lettering changes and all seven manual effects. Reduced motion disables scroll choreography and 3D rendering.
+Run `npx playwright install chromium`, serve the build with `npm run preview`, then run `npm test`. To use a local Chrome binary set CHROME_PATH. The tests check the visual browser, individual slide navigation, repeated template changes and the full lettering sequence in both directions. Reduced motion keeps manual selection available.
+
+## Landing artwork
+
+The draggable hero covers are original examples. The gallery uses the actual Studio renders above. The demo is an animated walkthrough of Slow Sundays. The interactive sticker panel illustrates compositing on the landing page, and Studio opens separately.
+
+The coast sheet comes from Folia Studio. The other photos under public/photos come from Unsplash.
+
+- 1.jpg — https://images.unsplash.com/photo-1500530855697-b586d89ba3ee
+- 2.jpg — https://images.unsplash.com/photo-1507525428034-b723cf961d3e
+- 3.jpg — https://images.unsplash.com/photo-1470770841072-f978cf4d019e
+- 7.jpg — https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3
+- 12.jpg — https://images.unsplash.com/photo-1563729784474-d77dbb933a9e
+- 17.jpg — https://images.unsplash.com/photo-1473448912268-2022ce9509d8
+- 18.jpg — https://images.unsplash.com/photo-1518837695005-2083093ee35b
+- 20.jpg — https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1
+- 23.jpg — https://images.unsplash.com/photo-1529139574466-a303027c1d8b
+- 26.jpg — https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e
+- 27.jpg — https://images.unsplash.com/photo-1517841905240-472988babdf9
 
 ## Photography by template ID
 

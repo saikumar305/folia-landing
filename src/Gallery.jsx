@@ -1,150 +1,262 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useState, useRef } from 'react'
 import { gsap } from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { Modal, Icon, source } from './ui'
 import designs from './designs.json'
 
-export default function Gallery({ id, choose, selected }) {
-  const [zoom, setZoom] = useState(false)
-  const root = useRef(),
-    stage = useRef(),
-    drag = useRef()
-  const index = designs.findIndex((d) => d.id === id)
-  const { name, category } = designs[index]
-  const count = { 12: 4, 18: 4, 19: 5 }[id] || 3
-  function pick(value) {
-    selected.current = true
-    choose(value)
+const count = (id) => ({ 12: 4, 18: 4, 19: 5 })[id] || 3
+const wrap = (i) => (i + designs.length) % designs.length
+function Thumb({ design }) {
+  return (
+    <div className="thumb">
+      <img
+        alt=""
+        loading="lazy"
+        src={source(design.id)}
+        style={{ width: count(design.id) * 100 + '%' }}
+        draggable="false"
+      />
+    </div>
+  )
+}
+function Library({ close, select }) {
+  const [filter, setFilter] = useState('All')
+  return (
+    <Modal title="Explore templates" close={close}>
+      <div className="filters">
+        {['All', ...new Set(designs.map((d) => d.category))].map((f) => (
+          <button
+            key={f}
+            aria-pressed={filter === f}
+            onClick={() => setFilter(f)}
+          >
+            {f}
+          </button>
+        ))}
+      </div>
+      <div className="library">
+        {designs.map((d, i) =>
+          filter === 'All' || filter === d.category ? (
+            <button
+              key={d.id}
+              onClick={() => {
+                select(i)
+                close()
+              }}
+            >
+              <Thumb design={d} />
+              {d.name}
+            </button>
+          ) : null,
+        )}
+      </div>
+    </Modal>
+  )
+}
+function Viewer({ design, close }) {
+  const [page, set] = useState(0),
+    start = useRef()
+  const n = count(design.id)
+  function step(v) {
+    set((i) => (i + v + n) % n)
   }
-  const step = (delta) =>
-    pick(designs[(index + delta + designs.length) % designs.length].id)
-  useLayoutEffect(() => {
-    const mm = gsap.matchMedia()
-    mm.add(
-      '(prefers-reduced-motion: no-preference) and (min-height: 620px)',
-      () => {
-        const sequence = ['46', '20', '38']
-        ScrollTrigger.create({
-          trigger: root.current,
-          start: 'top top',
-          end: 'bottom bottom',
-          onUpdate: ({ progress }) => {
-            if (!selected.current)
-              choose(sequence[Math.min(2, Math.floor(progress * 3))])
-          },
-        })
-      },
-    )
-    return () => mm.revert()
-  }, [selected, choose])
+  return (
+    <Modal title={design.name} close={close}>
+      <div
+        className="viewer"
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowLeft') step(-1)
+          if (e.key === 'ArrowRight') step(1)
+        }}
+        tabIndex={0}
+      >
+        <div
+          className="slide"
+          onPointerDown={(e) => {
+            start.current = e.clientX
+            e.currentTarget.setPointerCapture(e.pointerId)
+          }}
+          onPointerUp={(e) => {
+            const dx = e.clientX - start.current
+            if (Math.abs(dx) > 24) step(-Math.sign(dx))
+          }}
+        >
+          <img
+            draggable="false"
+            alt={design.name + ' slide ' + (page + 1)}
+            src={source(design.id)}
+            style={{
+              width: n * 100 + '%',
+              transform: 'translateX(' + (-page * 100) / n + '%)',
+            }}
+          />
+        </div>
+        <div className="pager">
+          <button aria-label="Previous slide" onClick={() => step(-1)}>
+            <Icon name="left" />
+          </button>
+          {page + 1} / {n}
+          <button aria-label="Next slide" onClick={() => step(1)}>
+            <Icon name="right" />
+          </button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+export default function Gallery() {
+  const [target, pick] = useState(0),
+    [visible, show] = useState(0),
+    [modal, setModal] = useState(null),
+    [error, setError] = useState(false)
+  const stage = useRef(),
+    rail = useRef(),
+    start = useRef(),
+    section = useRef()
+  const design = designs[visible]
+  function step(delta) {
+    pick((i) => wrap(i + delta))
+  }
   useLayoutEffect(() => {
     const mm = gsap.matchMedia()
     mm.add('(prefers-reduced-motion: no-preference)', () => {
-      if (zoom) return
-      const parts = stage.current.children
-      gsap.from(parts, {
-        xPercent: (i) => (i - (parts.length - 1) / 2) * 55,
-        yPercent: (i) => (i % 2 ? 30 : 10),
-        rotation: (i) => (i - (parts.length - 1) / 2) * 13,
-        ease: 'power1.out',
+      gsap.from(stage.current, {
+        rotationX: 15,
+        scale: 0.9,
+        transformPerspective: 1200,
         scrollTrigger: {
-          trigger: root.current,
+          trigger: section.current,
           start: 'top 95%',
-          end: 'top 12%',
-          scrub: 0.4,
+          end: 'top 24%',
+          scrub: true,
         },
       })
     })
     return () => mm.revert()
-  }, [count, zoom])
+  }, [])
   useLayoutEffect(() => {
-    stage.current.scrollLeft = 0
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const tween = gsap.from(stage.current.querySelectorAll('img'), {
-      opacity: 0,
-      scale: 1.08,
-      duration: 0.5,
-      stagger: 0.04,
-      ease: 'power2.out',
+    const container = stage.current,
+      image = new Image()
+    let cancelled = false
+    setError(false)
+    image.alt = designs[target].name
+    image.draggable = false
+    image.src = source(designs[target].id)
+    // Keep the last fully painted panorama underneath until the new one is opaque.
+    image
+      .decode()
+      .then(() => {
+        if (cancelled) return
+        const previous = container.lastElementChild
+        if (previous?.src === image.src) return
+        container.append(image)
+        show(target)
+        if (
+          !previous ||
+          matchMedia('(prefers-reduced-motion: reduce)').matches
+        ) {
+          container.replaceChildren(image)
+          return
+        }
+        const anim = image.animate(
+          [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }],
+          { duration: 420, easing: 'cubic-bezier(.22,.7,.18,1)' },
+        )
+        anim.onfinish = () => {
+          while (image.parentNode && image.previousSibling)
+            image.previousSibling.remove()
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setError(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [target])
+  useLayoutEffect(() => {
+    const el = rail.current,
+      button = el.children[target]
+    el.scrollTo({
+      left: button.offsetLeft - el.clientWidth / 2 + button.offsetWidth / 2,
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'instant'
+        : 'smooth',
     })
-    return () => tween.revert()
-  }, [id])
+  }, [target])
   return (
-    <section className="gallery" id="templates" ref={root}>
-      <div className="showcase">
+    <section id="templates" ref={section}>
+      <div className="bar">
         <h2>
-          One seamless <em>story.</em>
+          Seamless <em>stories.</em>
         </h2>
-        <p>Pick a template. Swap in your photos. Folia lines up every slide.</p>
-        <div
-          className={zoom ? 'strip zoom' : 'strip'}
-          key={count}
+        <button className="browse" onClick={() => setModal('library')}>
+          <Icon name="grid" />
+          Browse all 19
+        </button>
+      </div>
+      <div className="gallery">
+        <button
+          className="panorama"
+          aria-label={'View slides of ' + design.name}
           ref={stage}
-          role="group"
-          aria-label={name + ' panorama'}
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (zoom) return
-            if (e.key === 'ArrowRight') step(1)
-            if (e.key === 'ArrowLeft') step(-1)
-          }}
           onPointerDown={(e) => {
-            if (zoom) return
-            drag.current = e.clientX
+            start.current = e.clientX
             e.currentTarget.setPointerCapture(e.pointerId)
           }}
-          onPointerUp={(e) => {
-            if (zoom) return
-            const dx = drag.current - e.clientX
-            if (Math.abs(dx) > 30) step(Math.sign(dx))
+          onClick={(e) => {
+            const dx = e.clientX - start.current
+            if (e.detail && Math.abs(dx) > 25) step(-Math.sign(dx))
+            else setModal('viewer')
           }}
-        >
-          {Array.from({ length: count }, (_, i) => (
-            <div key={i}>
-              <img
-                key={id}
-                draggable={false}
-                src={'./designs/' + id + '.webp'}
-                alt={i ? '' : name + ' • ' + count + ' slides'}
-                style={{ width: count * 100 + '%', marginLeft: -i * 100 + '%' }}
-              />
-            </div>
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowLeft') step(-1)
+            if (e.key === 'ArrowRight') step(1)
+          }}
+        />
+        <div className="bar caption">
+          <div aria-live="polite">
+            <strong>{design.name}</strong>
+            <span>
+              {design.category} · {count(design.id)} slides
+            </span>
+          </div>
+          <div className="pager">
+            <button
+              aria-label="View slide by slide"
+              onClick={() => setModal('viewer')}
+            >
+              <Icon name="zoom" />
+            </button>
+            <button aria-label="Previous template" onClick={() => step(-1)}>
+              <Icon name="left" />
+            </button>
+            <button aria-label="Next template" onClick={() => step(1)}>
+              <Icon name="right" />
+            </button>
+          </div>
+        </div>
+        {error && (
+          <p role="alert">Preview unavailable. Please choose another design.</p>
+        )}
+        <div className="rail" ref={rail}>
+          {designs.map((d, i) => (
+            <button
+              key={d.id}
+              onClick={() => pick(i)}
+              aria-pressed={i === target}
+              aria-label={d.name}
+            >
+              <Thumb design={d} />
+            </button>
           ))}
         </div>
-        <button
-          className="detail"
-          aria-pressed={zoom}
-          onClick={() => {
-            selected.current = true
-            setZoom(!zoom)
-          }}
-        >
-          {zoom ? 'Show full panorama' : 'View slide by slide'}
-        </button>
-        <div className="controls">
-          <button aria-label="Previous template" onClick={() => step(-1)}>
-            ←
-          </button>
-          <label>
-            <span aria-live="polite">
-              {category} · {index + 1} / {designs.length}
-            </span>
-            <select
-              aria-label="Choose template"
-              value={id}
-              onChange={(e) => pick(e.target.value)}
-            >
-              {designs.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button aria-label="Next template" onClick={() => step(1)}>
-            →
-          </button>
-        </div>
       </div>
+      {modal === 'library' && (
+        <Library select={pick} close={() => setModal(null)} />
+      )}
+      {modal === 'viewer' && (
+        <Viewer design={design} close={() => setModal(null)} />
+      )}
     </section>
   )
 }
