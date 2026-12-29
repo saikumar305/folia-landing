@@ -2,41 +2,161 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main, ui-enhancements]
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
+  pull-requests: write
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    outputs:
+      preview_url: ${{ steps.meta.outputs.preview_url }}
+      is_pr: ${{ steps.meta.outputs.is_pr }}
+      pr_number: ${{ steps.meta.outputs.pr_number }}
+      action: ${{ steps.meta.outputs.action }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - name: Determine deploy target
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_ACTION: ${{ github.event.action }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          BASE_URL="https://${REPO_OWNER}.github.io/${REPO_NAME}"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            echo "is_pr=true" >> "$GITHUB_OUTPUT"
+            echo "pr_number=${PR_NUMBER}" >> "$GITHUB_OUTPUT"
+            echo "action=${PR_ACTION}" >> "$GITHUB_OUTPUT"
+            echo "preview_url=${BASE_URL}/pr-${PR_NUMBER}/" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_pr=false" >> "$GITHUB_OUTPUT"
+            echo "pr_number=" >> "$GITHUB_OUTPUT"
+            echo "action=deploy" >> "$GITHUB_OUTPUT"
+            echo "preview_url=${BASE_URL}/" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout source
+        if: steps.meta.outputs.action != 'closed'
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        if: steps.meta.outputs.action != 'closed'
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run build
+
+      - name: Install and build
+        if: steps.meta.outputs.action != 'closed'
+        run: |
+          npm ci
+          npm run build
+
+      - name: Checkout gh-pages state
+        uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+          path: _site
+          fetch-depth: 1
+
+      - name: Assemble site with PR previews
+        env:
+          IS_PR: ${{ steps.meta.outputs.is_pr }}
+          PR_NUMBER: ${{ steps.meta.outputs.pr_number }}
+          ACTION: ${{ steps.meta.outputs.action }}
+        run: |
+          touch _site/.nojekyll
+          if [ "$IS_PR" = "true" ]; then
+            TARGET="_site/pr-${PR_NUMBER}"
+            rm -rf "$TARGET"
+            if [ "$ACTION" != "closed" ]; then
+              mkdir -p "$TARGET"
+              cp -a dist/. "$TARGET/"
+              touch "$TARGET/.nojekyll"
+            fi
+          else
+            # Replace root files from main while preserving active pr-* previews.
+            find _site -mindepth 1 -maxdepth 1 ! -name '.git' ! -name 'pr-*' -exec rm -rf {} +
+            cp -a dist/. _site/
+            touch _site/.nojekyll
+          fi
+
+      - name: Persist previews to gh-pages branch
+        env:
+          IS_PR: ${{ steps.meta.outputs.is_pr }}
+          PR_NUMBER: ${{ steps.meta.outputs.pr_number }}
+          ACTION: ${{ steps.meta.outputs.action }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          cd _site
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No gh-pages changes to commit."
+          else
+            if [ "$IS_PR" = "true" ]; then
+              if [ "$ACTION" = "closed" ]; then
+                MSG="Remove preview for PR #${PR_NUMBER}"
+              else
+                MSG="Deploy preview for PR #${PR_NUMBER} (${COMMIT_SHA:0:7})"
+              fi
+            else
+              MSG="Deploy main (${COMMIT_SHA:0:7})"
+            fi
+            git commit -m "$MSG"
+            git push origin gh-pages
+          fi
+
+      - name: Strip .git before Pages upload
+        run: rm -rf _site/.git
+
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: dist
+          path: _site
           include-hidden-files: true
 
   deploy:
     needs: build
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ needs.build.outputs.preview_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+      - name: Post or update PR preview comment
+        if: needs.build.outputs.is_pr == 'true' && needs.build.outputs.action != 'closed'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.build.outputs.pr_number }}
+          PREVIEW_URL: ${{ needs.build.outputs.preview_url }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          MARKER="<!-- folia-pages-preview -->"
+          BODY=$(printf '%s\n### Live GitHub Pages preview\n\nPreview for commit `%s`: %s\n' "$MARKER" "${COMMIT_SHA:0:7}" "$PREVIEW_URL")
+          COMMENT_ID=$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" --paginate \
+            --jq ".[] | select(.body | contains(\"${MARKER}\")) | .id" | head -n 1)
+          if [ -n "$COMMENT_ID" ]; then
+            gh api -X PATCH "repos/${REPO}/issues/comments/${COMMENT_ID}" -f body="$BODY" >/dev/null
+          else
+            gh api -X POST "repos/${REPO}/issues/${PR_NUMBER}/comments" -f body="$BODY" >/dev/null
+          fi
