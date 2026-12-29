@@ -1,8 +1,16 @@
 import { useEffect, useRef } from 'react'
 import { gsap } from 'gsap'
 import {
-  DirectionalLight, ExtrudeGeometry, HemisphereLight, Mesh, MeshStandardMaterial,
-  OrthographicCamera, Scene, Shape, TorusGeometry, WebGLRenderer
+  DirectionalLight,
+  ExtrudeGeometry,
+  HemisphereLight,
+  Mesh,
+  MeshStandardMaterial,
+  OrthographicCamera,
+  Scene,
+  Shape,
+  TorusGeometry,
+  WebGLRenderer,
 } from 'three'
 
 function sparkle() {
@@ -13,7 +21,10 @@ function sparkle() {
   shape.quadraticCurveTo(-4, -5, -32, 0)
   shape.quadraticCurveTo(-4, 5, 0, 38)
   return new ExtrudeGeometry(shape, {
-    depth: 7, bevelSegments: 5, bevelThickness: 4, bevelSize: 3
+    depth: 7,
+    bevelSegments: 5,
+    bevelThickness: 4,
+    bevelSize: 3,
   }).center()
 }
 
@@ -21,7 +32,10 @@ export default function SceneCanvas() {
   const ref = useRef(null)
   useEffect(() => {
     const canvas = ref.current
-    const context = canvas.getContext('webgl2', { alpha: true, antialias: true })
+    const context = canvas.getContext('webgl2', {
+      alpha: true,
+      antialias: true,
+    })
     if (!context) return
     const renderer = new WebGLRenderer({ canvas, context, alpha: true })
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75))
@@ -33,9 +47,14 @@ export default function SceneCanvas() {
     scene.add(light, new HemisphereLight(0xffffff, 0xffdada, 1.85))
 
     function add(geometry, color, roll) {
-      const mesh = new Mesh(geometry, new MeshStandardMaterial({
-        color, roughness: 0.23, metalness: 0.18
-      }))
+      const mesh = new Mesh(
+        geometry,
+        new MeshStandardMaterial({
+          color,
+          roughness: 0.23,
+          metalness: 0.18,
+        }),
+      )
       mesh.rotation.z = roll
       scene.add(mesh)
       return mesh
@@ -50,10 +69,12 @@ export default function SceneCanvas() {
       camera.left = -width / 2
       camera.right = width / 2
       camera.updateProjectionMatrix()
-      const gap = Math.min(width * 0.32, 540)
-      const y = 220 - Math.min(width * 0.13, 215) - 70
-      star.position.set(-gap, y, 0)
-      ring.position.set(gap, y - 20, 0)
+      const gap = Math.min(width * 0.255, 425)
+      const y = 28
+      star.scale.setScalar(0.68)
+      ring.scale.setScalar(0.64)
+      star.position.set(-gap * 1.18, y, 0)
+      ring.position.set(gap, -125, 0)
       draw()
     }
     const cursor = { x: 0, y: 0 }
@@ -61,14 +82,16 @@ export default function SceneCanvas() {
       gsap.to(cursor, {
         x: event.clientX / innerWidth - 0.5,
         y: event.clientY / innerHeight - 0.5,
-        duration: 0.75, overwrite: true, ease: 'power3.out',
+        duration: 0.75,
+        overwrite: true,
+        ease: 'power3.out',
         onUpdate() {
           star.rotation.y = 0.35 + cursor.x
           star.rotation.x = cursor.y
           ring.rotation.y = -0.85 + cursor.x * 0.7
           ring.rotation.x = 0.5 + cursor.y
           draw()
-        }
+        },
       })
     }
     ring.rotation.y = -0.85

@@ -1,0 +1,97 @@
+[
+  {
+    "id": "46",
+    "name": "Slow Sundays",
+    "category": "Everyday"
+  },
+  {
+    "id": "32",
+    "name": "Coastal Escape",
+    "category": "Travel"
+  },
+  {
+    "id": "10",
+    "name": "Beach Weekend",
+    "category": "Events"
+  },
+  {
+    "id": "18",
+    "name": "Golden Hour",
+    "category": "Travel"
+  },
+  {
+    "id": "48",
+    "name": "Pocket Diary",
+    "category": "Everyday"
+  },
+  {
+    "id": "38",
+    "name": "Road Trip",
+    "category": "Travel"
+  },
+  {
+    "id": "43",
+    "name": "Mountain Journal",
+    "category": "Travel"
+  },
+  {
+    "id": "29",
+    "name": "Caf\u00e9 Crawl",
+    "category": "Food"
+  },
+  {
+    "id": "49",
+    "name": "Sugar Rush",
+    "category": "Food"
+  },
+  {
+    "id": "47",
+    "name": "After Hours",
+    "category": "Celebrations"
+  },
+  {
+    "id": "45",
+    "name": "Fit Check",
+    "category": "Creators"
+  },
+  {
+    "id": "20",
+    "name": "Issue 04",
+    "category": "Portfolio"
+  },
+  {
+    "id": "21",
+    "name": "Encore",
+    "category": "Events"
+  },
+  {
+    "id": "12",
+    "name": "Filmstrip Reel",
+    "category": "Seamless"
+  },
+  {
+    "id": "2",
+    "name": "Field Notes",
+    "category": "Portfolio"
+  },
+  {
+    "id": "36",
+    "name": "New Drop",
+    "category": "Creators"
+  },
+  {
+    "id": "24",
+    "name": "Open Horizon",
+    "category": "Travel"
+  },
+  {
+    "id": "19",
+    "name": "Scrapbook Dump",
+    "category": "Celebrations"
+  },
+  {
+    "id": "3",
+    "name": "Cafe Special",
+    "category": "Shop"
+  }
+]

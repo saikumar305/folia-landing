@@ -1,108 +1,150 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { gsap } from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import designs from './designs.json'
 
-const designs = [
-  ['Coastal Escape','coast','1507525428034-b723cf961d3e','POSTCARD NO. 01','Endless<br>Summer','wish you were here'],
-  ['Filmstrip Reel','film','1519608487953-e999c86e7455','35 MM • 400','City<br>lights','after dark'],
-  ['Garden Wedding','garden','1519741497674-611481863552','SAVE THE DATE','Olive<br>& James','with love'],
-  ['Mountain Journal','mountain','1464822759023-fed622ff2c3b','FIELD NOTES','Higher<br>Ground','above the clouds'],
-  ['Listening Party','night','1501386761578-eac5c94b800a','DOORS AT 9 PM','ON<br>REPEAT','one more song'],
-  ['Road Trip','road','1500530855697-b586d89ba3ee','MILE 001','Out of<br>office','the long way home'],
-  ['Café Crawl','cafe','1442512595331-e89e73853f31','THE SUNDAY CLUB','Café Crawl','one more cup']
-];
-
-const wrap = gsap.utils.wrap(0, designs.length)
-const radius = Math.floor(designs.length / 2)
-
-function Poster({ design, offset }) {
-  const [, theme, photo, kicker, title, note] = design
-  const ref = useRef(null)
-  const previous = useRef(null)
-  const distance = Math.abs(offset)
+export default function Gallery({ id, choose, selected }) {
+  const [zoom, setZoom] = useState(false)
+  const root = useRef(),
+    stage = useRef(),
+    drag = useRef()
+  const index = designs.findIndex((d) => d.id === id)
+  const { name, category } = designs[index]
+  const count = { 12: 4, 18: 4, 19: 5 }[id] || 3
+  function pick(value) {
+    selected.current = true
+    choose(value)
+  }
+  const step = (delta) =>
+    pick(designs[(index + delta + designs.length) % designs.length].id)
   useLayoutEffect(() => {
-    const el = ref.current
-    const animate = !matchMedia('(prefers-reduced-motion: reduce)').matches
-    const position = {
-      xPercent: -50 + offset * 88,
-      yPercent: distance * 9,
-      rotation: offset * 7,
-      rotationY: offset * -4,
-      transformOrigin: '50% 50%'
-    }
-    const first = previous.current === null
-    const looping = !first && Math.abs(previous.current - offset) > radius
-    previous.current = offset
-    if (!animate || looping) {
-      gsap.set(el, { ...position, opacity: distance > 2 ? 0 : 1 })
-      return
-    }
-    if (first) gsap.set(el, { xPercent: -50, yPercent: 35, opacity: 0 })
-    const tween = gsap.to(el, {
-      ...position, opacity: distance > 2 ? 0 : 1,
-      delay: first ? distance * 0.065 : 0,
-      duration: first ? 0.85 : 0.55, ease: 'power3.out'
+    const mm = gsap.matchMedia()
+    mm.add(
+      '(prefers-reduced-motion: no-preference) and (min-height: 620px)',
+      () => {
+        const sequence = ['46', '20', '38']
+        ScrollTrigger.create({
+          trigger: root.current,
+          start: 'top top',
+          end: 'bottom bottom',
+          onUpdate: ({ progress }) => {
+            if (!selected.current)
+              choose(sequence[Math.min(2, Math.floor(progress * 3))])
+          },
+        })
+      },
+    )
+    return () => mm.revert()
+  }, [selected, choose])
+  useLayoutEffect(() => {
+    const mm = gsap.matchMedia()
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      if (zoom) return
+      const parts = stage.current.children
+      gsap.from(parts, {
+        xPercent: (i) => (i - (parts.length - 1) / 2) * 55,
+        yPercent: (i) => (i % 2 ? 30 : 10),
+        rotation: (i) => (i - (parts.length - 1) / 2) * 13,
+        ease: 'power1.out',
+        scrollTrigger: {
+          trigger: root.current,
+          start: 'top 95%',
+          end: 'top 12%',
+          scrub: 0.4,
+        },
+      })
     })
-    return () => tween.kill()
-  }, [offset, distance])
-
+    return () => mm.revert()
+  }, [count, zoom])
+  useLayoutEffect(() => {
+    stage.current.scrollLeft = 0
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const tween = gsap.from(stage.current.querySelectorAll('img'), {
+      opacity: 0,
+      scale: 1.08,
+      duration: 0.5,
+      stagger: 0.04,
+      ease: 'power2.out',
+    })
+    return () => tween.revert()
+  }, [id])
   return (
-    <div ref={ref} className={'poster ' + theme}
-      style={{ zIndex: 5 - distance }}
-      data-away={distance > 2 || undefined} data-center={!distance || undefined}
-      aria-hidden="true">
-      <img alt="" draggable={false}
-        src={'https://images.unsplash.com/photo-' + photo + '?w=800&fit=crop&q=85'}
-        onError={event => { event.currentTarget.hidden = true }} />
-      <small>{kicker}</small>
-      <b>{title.split('<br>').map((line,i) => <i key={i} style={{fontStyle:'inherit'}}>{i > 0 && <br />}{line}</i>)}</b>
-      <span>{note}</span>
-      {theme === 'coast' && <svg viewBox="0 0 300 60" fill="none" stroke="#fffbbb" strokeWidth="4" strokeLinecap="round">
-        <path d="M48 34q25 -23 50 0t50 0t50 0t50 0"/>
-      </svg>}
-    </div>
-  )
-}
-
-export default function Gallery() {
-  const [active, setActive] = useState(0)
-  const drag = useRef(null)
-  function step(delta) { setActive(i => wrap(i + delta)) }
-
-  function start(event) {
-    if (!event.isPrimary || event.button !== 0) return
-    const card = event.target.closest('.poster')
-    const index = Array.from(event.currentTarget.children).indexOf(card)
-    drag.current = { x: event.clientX, id: event.pointerId, index }
-    event.currentTarget.setPointerCapture(event.pointerId)
-  }
-
-  function finish(event) {
-    if (event.pointerId !== drag.current?.id) return
-    const { x, index } = drag.current
-    drag.current = null
-    const dx = event.clientX - x
-    if (Math.abs(dx) > 35) step(-Math.sign(dx))
-    else if (index >= 0) setActive(index)
-  }
-
-  return <>
-    <div id="gallery" role="region" tabIndex={0}
-      aria-label="Design inspiration. Swipe or use left and right arrow keys."
-      onPointerDown={start} onPointerUp={finish} onPointerCancel={() => { drag.current = null }}
-      onKeyDown={event => {
-        if (event.key === 'ArrowLeft') step(-1)
-        if (event.key === 'ArrowRight') step(1)
-      }}>
-      {designs.map((design, i) => <Poster key={design[0]} design={design}
-        offset={wrap(i - active + radius) - radius} />)}
-    </div>
-    <div className="controls">
-      <button onClick={() => step(-1)} aria-label="Previous design">←</button>
-      <div aria-live="polite" id="caption">
-        {designs[active][0]}
-        <small>Design inspiration · {active + 1} / {designs.length}</small>
+    <section className="gallery" id="templates" ref={root}>
+      <div className="showcase">
+        <h2>
+          One seamless <em>story.</em>
+        </h2>
+        <p>Pick a template. Swap in your photos. Folia lines up every slide.</p>
+        <div
+          className={zoom ? 'strip zoom' : 'strip'}
+          key={count}
+          ref={stage}
+          role="group"
+          aria-label={name + ' panorama'}
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (zoom) return
+            if (e.key === 'ArrowRight') step(1)
+            if (e.key === 'ArrowLeft') step(-1)
+          }}
+          onPointerDown={(e) => {
+            if (zoom) return
+            drag.current = e.clientX
+            e.currentTarget.setPointerCapture(e.pointerId)
+          }}
+          onPointerUp={(e) => {
+            if (zoom) return
+            const dx = drag.current - e.clientX
+            if (Math.abs(dx) > 30) step(Math.sign(dx))
+          }}
+        >
+          {Array.from({ length: count }, (_, i) => (
+            <div key={i}>
+              <img
+                key={id}
+                draggable={false}
+                src={'./designs/' + id + '.webp'}
+                alt={i ? '' : name + ' • ' + count + ' slides'}
+                style={{ width: count * 100 + '%', marginLeft: -i * 100 + '%' }}
+              />
+            </div>
+          ))}
+        </div>
+        <button
+          className="detail"
+          aria-pressed={zoom}
+          onClick={() => {
+            selected.current = true
+            setZoom(!zoom)
+          }}
+        >
+          {zoom ? 'Show full panorama' : 'View slide by slide'}
+        </button>
+        <div className="controls">
+          <button aria-label="Previous template" onClick={() => step(-1)}>
+            ←
+          </button>
+          <label>
+            <span aria-live="polite">
+              {category} · {index + 1} / {designs.length}
+            </span>
+            <select
+              aria-label="Choose template"
+              value={id}
+              onChange={(e) => pick(e.target.value)}
+            >
+              {designs.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button aria-label="Next template" onClick={() => step(1)}>
+            →
+          </button>
+        </div>
       </div>
-      <button onClick={() => step(1)} aria-label="Next design">→</button>
-    </div>
-  </>
+    </section>
+  )
 }
