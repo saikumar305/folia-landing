@@ -57,6 +57,7 @@ export function reelMotion(root, row, onCenter) {
     const locked =
       model.position + (landing - model.position) * smooth(p, 0, 0.46)
     onCenter(Math.round(model.position))
+    const slides = Number(row.dataset.slides) || 3
     cards.forEach((card, i) => {
       const k = wrap(i - locked)
       const slot = wrap(i - landing)
@@ -64,8 +65,8 @@ export function reelMotion(root, row, onCenter) {
       const x = k * (108 - 8 * join) * size
       const y = k * k * 4.3 * (1 - align)
       const angle = k * 6 * (1 - align)
-      const delay = (slot + 1) * 0.055
-      const reveal = inside ? smooth(p, 0.36 + delay, 0.67 + delay) : 0
+      const delay = (slot + 1) * 0.035
+      const reveal = inside ? smooth(p, 0.34 + delay, 0.62 + delay) : 0
       card.style.transform = `translate(-50%,-50%) translate3d(${x}%,calc(${travel}px + ${y}%),0) rotate(${angle}deg) scale(${size})`
       card.style.visibility =
         Math.abs(k) > 4.4 || p >= 0.99 ? 'hidden' : 'visible'
@@ -74,7 +75,9 @@ export function reelMotion(root, row, onCenter) {
         ? 1 - smooth(p, 0.94, 0.99)
         : 1 - smooth(p, 0.39, 0.72)
       const slice = card.lastElementChild
-      slice.style.backgroundPosition = (slot + 1) * 50 + '% center'
+      slice.style.backgroundSize = slides * 100 + '% auto'
+      slice.style.backgroundPosition =
+        ((slot + 1) / Math.max(1, slides - 1)) * 100 + '% center'
       slice.style.clipPath = 'inset(' + (100 - reveal * 100) + '% 0 0)'
       card.style.setProperty('--round', 5 * (1 - join) + '%')
     })

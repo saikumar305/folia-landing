@@ -28,18 +28,20 @@ function sparkle() {
   }).center()
 }
 
-export default function SceneCanvas() {
+export default function SceneCanvas({ visible = true }) {
   const ref = useRef(null)
+  const visibleRef = useRef(visible)
+  visibleRef.current = visible
+
   useEffect(() => {
     const canvas = ref.current
-    const context = canvas.getContext('webgl2', {
-      alpha: true,
-      antialias: true,
-    })
+    const context =
+      canvas.getContext('webgl2', { alpha: true, antialias: true }) ||
+      canvas.getContext('webgl', { alpha: true, antialias: true })
     if (!context) {
       canvas.classList.add('flat')
       const place = (e) => {
-        if (e.target.closest('button')) return
+        if (!visibleRef.current || e.target.closest('button')) return
         const rect = canvas.getBoundingClientRect()
         canvas.style.backgroundPosition =
           e.clientX -
@@ -77,6 +79,9 @@ export default function SceneCanvas() {
     }
     const star = add(sparkle(), 0xff542e, -0.3)
     const ring = add(new TorusGeometry(33, 10, 24, 72), 0x9880ff, 0.55)
+    star.rotation.y = 0.35
+    ring.rotation.y = -0.85
+    ring.rotation.x = 0.5
     const draw = () => renderer.render(scene, camera)
     function layout() {
       const width = canvas.clientWidth
@@ -98,7 +103,11 @@ export default function SceneCanvas() {
     }
     const cursor = { x: 0, y: 0 }
     function move(event) {
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      if (
+        !visibleRef.current ||
+        matchMedia('(prefers-reduced-motion: reduce)').matches
+      )
+        return
       gsap.to(cursor, {
         x: event.clientX / innerWidth - 0.5,
         y: event.clientY / innerHeight - 0.5,
@@ -114,15 +123,17 @@ export default function SceneCanvas() {
         },
       })
     }
-    ring.rotation.y = -0.85
-    ring.rotation.x = 0.5
+    function onLost(e) {
+      e.preventDefault()
+      canvas.classList.add('flat')
+    }
     layout()
     const observer = new ResizeObserver(layout)
     observer.observe(canvas)
     const hero = canvas.parentElement
     let next = star
     function place(e) {
-      if (e.target.closest('button')) return
+      if (!visibleRef.current || e.target.closest('button')) return
       const rect = canvas.getBoundingClientRect()
       const x =
         gsap.utils.clamp(48, rect.width - 48, e.clientX - rect.left) -
@@ -142,9 +153,11 @@ export default function SceneCanvas() {
       })
       next = next === star ? ring : star
     }
+    canvas.addEventListener('webglcontextlost', onLost)
     hero.addEventListener('click', place)
     hero.addEventListener('pointermove', move)
     return () => {
+      canvas.removeEventListener('webglcontextlost', onLost)
       hero.removeEventListener('pointermove', move)
       observer.disconnect()
       hero.removeEventListener('click', place)
@@ -153,8 +166,19 @@ export default function SceneCanvas() {
         mesh.geometry.dispose()
         mesh.material.dispose()
       }
+      renderer.forceContextLoss()
       renderer.dispose()
     }
   }, [])
-  return <canvas ref={ref} className="ornaments" aria-hidden="true" />
+  return (
+    <canvas
+      ref={ref}
+      className="ornaments"
+      aria-hidden="true"
+      style={{
+        opacity: visible ? 1 : 0,
+        transition: 'opacity 0.28s var(--ease)',
+      }}
+    />
+  )
 }

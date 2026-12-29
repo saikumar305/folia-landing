@@ -1,8 +1,8 @@
 import { useLayoutEffect, useState, useRef } from 'react'
-import { Modal, Icon, source } from './ui'
+import { Modal, Icon, source, slideCount } from './ui'
 import designs from './designs.json'
 
-const count = (id) => ({ 12: 4, 18: 4, 19: 5 })[id] || 3
+const count = slideCount
 const wrap = (i) => (i + designs.length) % designs.length
 function Thumb({ design }) {
   return (
@@ -21,6 +21,9 @@ function Library({ close, select }) {
   const [filter, setFilter] = useState('All')
   return (
     <Modal title="Explore templates" close={close}>
+      <p style={{ color: '#aaa', fontSize: 14, margin: '0 0 12px' }}>
+        19 featured previews here — 50 editable templates across 10 categories in Studio.
+      </p>
       <div className="filters">
         {['All', ...new Set(designs.map((d) => d.category))].map((f) => (
           <button

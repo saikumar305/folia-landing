@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react'
 import { Studio } from './ui'
 import './enhance.css'
 
-const links = [['templates', 'Templates'], ['shape', 'Formats'], ['tools', 'Stickers'], ['text', 'Text effects']]
+const links = [
+  ['templates', 'Templates', 'Templates'],
+  ['shape', 'Formats', 'Formats'],
+  ['tools', 'Stickers', 'Stickers'],
+  ['text', 'Text effects', 'Text'],
+]
 
 export function Dock() {
   const [on, show] = useState(false)
@@ -32,13 +37,22 @@ export function Dock() {
   return (
     <div className={'dock' + (on ? ' on' : '')} inert={!on}>
       <nav aria-label="Sections">
-        {links.map(([id, name]) => (
+        {links.map(([id, full, short]) => (
           <a key={id} href={'#' + id} aria-current={current === id ? 'location' : undefined}>
-            {name}
+            {short === full ? (
+              full
+            ) : (
+              <>
+                {short}
+                <span className="dockFull">{full.slice(short.length)}</span>
+              </>
+            )}
           </a>
         ))}
       </nav>
-      <Studio>Open Studio</Studio>
+      <Studio>
+        <span className="dockFull">Open </span>Studio
+      </Studio>
     </div>
   )
 }
@@ -53,6 +67,7 @@ const shapes = [
 export function Shapes() {
   const [i, set] = useState(0)
   const [name, ratio, value] = shapes[i]
+  const inset = (1 - value) / 2
   return (
     <section id="shape">
       <div>
@@ -71,7 +86,7 @@ export function Shapes() {
         </div>
       </div>
       <div className="shapeStage">
-        <figure style={{ '--r': value }}>
+        <figure style={{ '--ix': inset * 100 + '%', '--ix-frac': inset }}>
           <img src="./photos/26.jpg" alt={name + ' ' + ratio + ' crop of a portrait'} loading="lazy" />
           <figcaption aria-live="polite">{ratio}</figcaption>
         </figure>

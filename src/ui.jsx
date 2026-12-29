@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 export const source = (id) => './designs/' + id + '.webp'
+export const slideCount = (id) => ({ 12: 4, 18: 4, 19: 5 })[id] || 3
 const paths = {
   right: 'M4 12h16m-7-7 7 7-7 7',
   left: 'M20 12H4m7 7-7-7 7-7',
