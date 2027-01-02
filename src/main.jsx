@@ -1,3 +1,4 @@
+import { privacyUrl } from './editor-url'
 import { createRoot } from 'react-dom/client'
 import {
   useState,
@@ -594,7 +595,7 @@ function App() {
       <footer>
         <Logo />
         <span style={{ color: '#999', fontSize: 13 }}>Web &amp; Android · 100% local</span>
-        <a href="https://saikumar305.github.io/folia/privacy.html">Privacy</a>
+        <a href={privacyUrl}>Privacy</a>
         <a href="#top">Back to top ↑</a>
       </footer>
       <Dock />

@@ -1,3 +1,4 @@
+import { editorUrl } from './editor-url'
 import { useEffect, useRef } from 'react'
 export const source = (id) => './designs/' + id + '.webp'
 export const slideCount = (id) => ({ 12: 4, 18: 4, 19: 5 })[id] || 3
@@ -28,7 +29,7 @@ export function Icon({ name }) {
 }
 export function Studio({ children }) {
   return (
-    <a className="pill" href="https://saikumar305.github.io/folia/">
+    <a className="pill" href={editorUrl}>
       {children}
       <Icon name="up" />
     </a>

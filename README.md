@@ -51,3 +51,9 @@ The coast sheet comes from Folia Studio. The other photos under public/photos co
 - 24 — https://images.unsplash.com/photo-1470770841072-f978cf4d019e, https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1, https://images.unsplash.com/photo-1464822759023-fed622ff2c3b
 - 19 — https://images.unsplash.com/photo-1517841905240-472988babdf9, https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e, https://images.unsplash.com/photo-1539109136881-3be0616acf4b, https://images.unsplash.com/photo-1529139574466-a303027c1d8b, https://images.unsplash.com/photo-1524504388940-b1c1722653e1, https://images.unsplash.com/photo-1483985988355-763728e1935b
 - 3 — https://images.unsplash.com/photo-1563805042-7684c019e1cb, https://images.unsplash.com/photo-1499636136210-6f4ee915583e, https://images.unsplash.com/photo-1563729784474-d77dbb933a9e
+
+## Cloudflare deployment
+
+Connect this repository to Workers Builds as `folia-studio-landing` with production branch `main`, Node 24, build command `npm run build` and deploy command `npx wrangler deploy`. Only `dist` is served.
+
+Set the build variable `VITE_EDITOR_URL` to the verified HTTPS editor address. Rebuild and check the Studio links and the Privacy link on mobile and desktop. Leaving the variable unset points both back to GitHub Pages. Keep the old editor accessible for draft transfers.
